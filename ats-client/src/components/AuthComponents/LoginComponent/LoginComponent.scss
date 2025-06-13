@@ -155,3 +155,67 @@
     }
   }
 }
+
+html[data-theme='light'] {
+  .login-container {
+    background: linear-gradient(145deg, #f9fafb, #ffffff);
+    color: #1e293b;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+
+    h2 {
+      color: #4f46e5;
+    }
+
+    input {
+      background-color: #ffffff;
+      color: #1e293b;
+      border: 1px solid #e5e7eb;
+
+      &:focus {
+        background-color: #f3f4f6;
+        box-shadow: 0 0 0 2px #6366f1;
+      }
+    }
+
+    label {
+      color: #4b5563;
+
+      &:hover {
+        color: #1f2937;
+      }
+    }
+
+    button {
+      background: linear-gradient(to right, #6366f1, #8b5cf6);
+      color: white;
+
+      &:hover {
+        background: linear-gradient(to right, #7c3aed, #6d28d9);
+      }
+    }
+
+    .register-link a {
+      color: #4f46e5;
+
+      &:hover {
+        color: #6366f1;
+      }
+    }
+
+    .error-message {
+      color: #b91c1c;
+    }
+
+    .login-icon path {
+      fill: #4f46e5;
+    }
+
+    .eye-toggle svg {
+      fill: #64748b;
+
+      &:hover {
+        fill: #1f2937;
+      }
+    }
+  }
+}

@@ -192,4 +192,90 @@
   }
 }
 
+html[data-theme='light'] .aside {
+  background-color: #ffffff;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e5e7eb;
 
+  &__title {
+    color: #1f2937;
+  }
+
+  &__list {
+    &-item {
+      background: #f9fafb;
+      color: #1f2937;
+
+      &-txt {
+        color: #1f2937;
+      }
+
+      &.active {
+        background: linear-gradient(90deg, #dbeafe, #e0e7ff);
+        color: #1e1b4b;
+      }
+
+      &:hover {
+        background: #e0e7ff;
+      }
+    }
+  }
+
+  &__btn {
+    background: #1e1b4b;
+    color: white;
+
+    &:hover {
+      background: #4338ca;
+    }
+  }
+
+  &__form {
+    input,
+    select {
+      background-color: #f3f4f6;
+      color: #1f2937;
+      border: 1px solid #cbd5e1;
+
+      &::placeholder {
+        color: #9ca3af;
+      }
+
+      &:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+      }
+    }
+
+    &__submit {
+      background: linear-gradient(135deg, #6366f1, #818cf8);
+      color: white;
+
+      &:hover {
+        background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+      }
+    }
+  }
+
+  &__delete {
+    color: #1f2937;
+  }
+
+  .suggestions-list {
+    background-color: #ffffff;
+    border: 1px solid #c7d2fe;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
+
+    li {
+      color: #1f2937;
+
+      &:hover {
+        background-color: rgba(99, 102, 241, 0.1);
+      }
+
+      strong {
+        color: #4f46e5;
+      }
+    }
+  }
+}

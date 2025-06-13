@@ -96,3 +96,64 @@
     }
   }
 }
+
+html[data-theme='light'] .trade-form {
+  background-color: #ffffff;
+  color: #1f2937;
+
+  input,
+  select {
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    color: #111827;
+  }
+
+  .submit-btn {
+    background: #6366f1;
+    color: white;
+
+    &:hover {
+      background: #818cf8;
+    }
+
+    &:disabled {
+      background: #e5e7eb;
+      color: #9ca3af;
+    }
+  }
+
+  .side-selector {
+    button {
+      background: #e0e7ff;
+      color: #1e1b4b;
+
+      &.active-buy {
+        background: #d1fae5;
+        color: #065f46;
+      }
+
+      &.active-sell {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+    }
+  }
+
+  .suggestions-list {
+    background-color: #ffffff;
+    border: 1px solid #c7d2fe;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+
+    li {
+      color: #1f2937;
+
+      &:hover {
+        background-color: rgba(99, 102, 241, 0.1);
+      }
+
+      strong {
+        color: #4f46e5;
+      }
+    }
+  }
+}

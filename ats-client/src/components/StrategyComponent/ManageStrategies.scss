@@ -114,3 +114,70 @@
     }
   }
 }
+
+html[data-theme='light'] .manage-strategies {
+  background-color: #ffffff;
+  color: #1f2937; // slate-800
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+html[data-theme='light'] .manage-strategies h2 {
+  color: #1c1c2e;
+}
+
+html[data-theme='light'] .manage-strategies .strategy-table {
+  color: #1f2937;
+
+  th {
+    color: #4f46e5;
+  }
+
+  td {
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .status {
+    color: #d97706; // amber-600
+
+    &.active {
+      color: #16a34a;
+    }
+
+    &.disabled {
+      color: #b91c1c;
+    }
+  }
+
+  button {
+    &.start {
+      background-color: #22c55e;
+      color: white;
+
+      &:hover {
+        background-color: #16a34a;
+      }
+    }
+
+    &.stop {
+      background-color: #ef4444;
+      color: white;
+
+      &:hover {
+        background-color: #b91c1c;
+      }
+    }
+  }
+}
+
+html[data-theme='light'] .manage-strategies .strategy-item {
+  background: #f9fafb;
+  border-color: #d1d5db;
+
+  .info .title {
+    color: #1f2937;
+  }
+
+  .info .tickers {
+    color: #6b7280; // slate-500
+  }
+}

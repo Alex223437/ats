@@ -285,3 +285,134 @@ h1 {
   }
 }
 
+
+html[data-theme='light'] {
+  .settings-form,
+  .settings-sidebar {
+    background-color: #ffffff;
+    color: #1e293b;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  }
+
+  .settings-form {
+    h2 {
+      color: #4f46e5;
+    }
+
+    label {
+      color: #1f2937;
+    }
+
+    input[type='text'],
+    input[type='email'],
+    input[type='password'] {
+      background-color: #f9fafb;
+      color: #111827;
+      border: 1px solid #d1d5db;
+
+      &:disabled {
+        background-color: #f3f4f6;
+        color: #9ca3af;
+        border-color: #e5e7eb;
+      }
+    }
+
+    .form-warning {
+      background-color: #fefce8;
+      color: #b45309;
+      border: 1px dashed #facc15;
+    }
+
+    .button-group button {
+      background: linear-gradient(to right, #6366f1, #8b5cf6);
+      color: white;
+
+      &:hover {
+        background: linear-gradient(to right, #7c3aed, #6d28d9);
+      }
+    }
+  }
+
+  .settings-sidebar {
+    h2 {
+      color: #4f46e5;
+    }
+
+    p {
+      color: #374151;
+    }
+
+    .app-version {
+      color: #6b7280;
+    }
+  }
+
+  .settings-grid .settings-icon path {
+    stroke: #4f46e5;
+  }
+
+  .broker-card-connected {
+    background-color: #f3f4f6;
+    color: #1e293b;
+    box-shadow: inset 0 0 0 1px #c7d2fe;
+
+    .broker-header h3 {
+      color: #4f46e5;
+    }
+
+    .status-tag {
+      background-color: #dcfce7;
+      color: #16a34a;
+    }
+
+    .broker-actions button {
+      background-color: #ef4444;
+
+      &:hover {
+        background-color: #b91c1c;
+      }
+
+      &:disabled {
+        background-color: #fca5a5;
+      }
+    }
+  }
+
+  .notification-toggle-group .toggle-button {
+    background-color: #f3f4f6;
+    color: #1f2937;
+    border-color: #d1d5db;
+
+    &:hover {
+      background-color: #e5e7eb;
+    }
+
+    &.active {
+      background: linear-gradient(to right, #6366f1, #8b5cf6);
+      color: white;
+      border-color: #8b5cf6;
+    }
+  }
+
+  .settings-form.trading-preferences .toggle-group button {
+    background-color: #e0e7ff;
+    color: #1e293b;
+
+    &:hover {
+      background-color: #c7d2fe;
+    }
+
+    &.active {
+      background-color: #6366f1;
+      color: white;
+    }
+  }
+
+  .broker-form .status-line .status-dot.connected {
+    background-color: #22c55e;
+  }
+
+  .broker-form .status-line .status-dot.disconnected {
+    background-color: #ef4444;
+  }
+}

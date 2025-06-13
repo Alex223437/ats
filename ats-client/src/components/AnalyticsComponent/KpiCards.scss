@@ -29,3 +29,36 @@
     }
   }
 }
+
+html[data-theme='light'] .kpi-cards {
+  display: flex;
+  gap: 24px;
+  grid-column: span 2;
+}
+
+html[data-theme='light'] .kpi-card {
+  width: 100%;
+  background-color: #ffffff;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  text-align: center;
+  height: 100%;
+  transition: background 0.3s ease, color 0.3s ease;
+
+  &__label {
+    font-size: 14px;
+    color: #4f46e5; // фиолетовый, перекликается с брендингом
+    margin-bottom: 10px;
+  }
+
+  &__value {
+    font-size: 24px;
+    font-weight: bold;
+    color: #1f2937; // slate-800
+
+    &.negative {
+      color: #dc2626; // насыщенно-красный
+    }
+  }
+}

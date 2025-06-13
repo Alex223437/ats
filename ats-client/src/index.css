@@ -78,4 +78,75 @@ button:focus-visible {
   }
 } */
 
+html[data-theme='light'] :root {
+  color: #1C1C2E; /* dark slate */
+  background-color: #F7F7FA; /* light gray */
+}
+
+html[data-theme='light'] body {
+  background: #F7F7FA;
+}
+html[data-theme='light'], html[data-theme='light'] .header__menu-link, html[data-theme='light'] .header__user {
+  color: #1C1C2E;
+}
+html[data-theme='light'] .main {
+  background: linear-gradient(90deg, #f1f5ff, #fbe8ff);
+}
+
+html[data-theme='light'] .header {
+  background: linear-gradient(90deg, #fbe8ff, #f1f5ff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+html[data-theme='light'] .aside, html[data-theme='light'] .overview-card, html[data-theme='light'] .mini-chart {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb; /* light gray border */
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  color: #1f2937; /* neutral-800 */
+  transition: background 0.3s ease, color 0.3s ease;
+}
+html[data-theme='light'] .overview-card__title, html[data-theme='light'] .mini-chart__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #4b5563; /* neutral-700 */
+  margin-bottom: 0.75rem;
+}
+
+html[data-theme='light'] .overview-card .table th,  html[data-theme='light'] .mini-chart__metrics{
+  text-align: left;
+  padding: 4px 8px;
+  font-weight: 600;
+  color: #374151; /* neutral-800 */
+}
+
+html[data-theme='light'] .overview-card .table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: #1f2937; /* neutral-900 */
+}
+
+html[data-theme='light'] .empty-text {
+  font-size: 18px;
+  font-weight: 600 !important;
+  color: #1e293b; /* slate-800 */
+}
+
+html[data-theme='light'] .empty-subtext {
+  font-size: 14px;
+  color: #64748b !important; /* slate-600 */
+  margin-top: 6px;
+  text-align: center;
+  max-width: 300px;
+}
+
+html[data-theme='light'] .aside__list-item:hover {
+  background: #e0e7ff; /* light indigo background */
+}
+
+html[data-theme='light'] .aside__list-item.active {
+  background: linear-gradient(90deg, #c7d2fe, #ede9fe); /* soft indigo gradient */
+  color: #1e1b4b; /* dark indigo text */
+  font-weight: bold;
+}
 

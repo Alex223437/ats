@@ -245,3 +245,96 @@
   }
 }
 }
+
+html[data-theme='light'] .strategy-form {
+  background-color: #ffffff;
+  color: #1f2937; // slate-800
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+html[data-theme='light'] .strategy-form h2,
+html[data-theme='light'] .strategy-form h3 {
+  color: #1c1c2e;
+  border-color: #e5e7eb;
+}
+
+html[data-theme='light'] .strategy-form label {
+  color: #374151; // slate-700
+}
+
+html[data-theme='light'] .strategy-form input,
+html[data-theme='light'] .strategy-form select {
+  background-color: #f9fafb;
+  border: 1px solid #d1d5db;
+  color: #1f2937;
+
+  &:focus {
+    background-color: #ffffff;
+    border-color: #6366f1;
+  }
+
+  &:disabled {
+    background-color: #f3f4f6;
+    color: #9ca3af;
+    border-color: #e5e7eb;
+  }
+}
+
+html[data-theme='light'] .strategy-form .signal-container span {
+  color: #64748b;
+}
+
+html[data-theme='light'] .strategy-form .ticker-checkboxes label {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+}
+
+html[data-theme='light'] .strategy-form button {
+  background: linear-gradient(to right, #6366f1, #8b5cf6);
+  color: white;
+
+  &:hover {
+    background: linear-gradient(to right, #7c3aed, #6d28d9);
+  }
+
+  &:disabled {
+    background: #e5e7eb;
+    color: #9ca3af;
+  }
+
+  &.delete {
+    background: linear-gradient(to right, #ef4444, #b91c1c);
+
+    &:hover {
+      background: linear-gradient(to right, #dc2626, #991b1b);
+    }
+
+    &:disabled {
+      background: #fca5a5;
+      color: #7f1d1d;
+    }
+  }
+}
+
+html[data-theme='light'] .strategy-form .form-warning {
+  background: #fffbea;
+  color: #92400e;
+  border-color: #facc15;
+}
+
+html[data-theme='light'] .strategy-form .custom-checkbox {
+  color: #374151;
+
+  .checkmark {
+    background-color: #ffffff;
+    border-color: #94a3b8;
+
+    &:after {
+      border-color: #6366f1;
+    }
+  }
+
+  &:hover input:not(:disabled) ~ .checkmark {
+    border-color: #6366f1;
+  }
+}

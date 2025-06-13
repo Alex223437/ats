@@ -93,3 +93,49 @@
     }
   }
 }
+
+html[data-theme='light'] .empty-orders {
+  opacity: 0.95;
+
+  .empty-svg {
+    color: #d946ef; // яркий фиолетово-розовый
+    &-fill {
+      path {
+        fill: #d946ef;
+      }
+    }
+  }
+
+  .empty-text {
+    color: #1e293b; // text-slate-800
+  }
+
+  .empty-subtext {
+    color: #475569; // text-slate-600
+  }
+}
+
+html[data-theme='light'] .broker-error-container {
+  color: #1e293b; // text-slate-800
+
+  h2 {
+    color: #1e293b;
+  }
+
+  p {
+    color: #475569;
+  }
+
+  .broker-error-icon path {
+    fill: #d946ef;
+  }
+
+  .go-settings-btn {
+    background: #7c3aed;
+    color: white;
+
+    &:hover {
+      background: #a855f7;
+    }
+  }
+}

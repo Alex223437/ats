@@ -1,0 +1,21 @@
+.theme {
+  &-switcher {
+    height: 100%;
+    padding: 0;
+    align-self: center;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    outline: none;
+    &:focus {
+      outline: none;
+    }
+    display: flex;
+  }
+  &-icon {
+    height: 30px;
+    width: 30px;
+    fill: #c084fc;
+    stroke: #c084fc;
+  }
+}

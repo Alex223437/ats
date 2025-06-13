@@ -58,3 +58,57 @@
   font-size: 14px;
   font-style: italic;
 }
+
+html[data-theme='light'] .equity-chart-card {
+  background-color: #ffffff;
+  border-radius: 16px;
+  padding: 20px 20px 20px 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  width: 100%;
+  transition: background 0.3s ease;
+
+  &__title {
+    margin-left: 20px;
+    font-size: 14px;
+    color: #4f46e5; // фиолетовый акцент
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .recharts-tooltip-wrapper {
+    z-index: 10;
+  }
+
+  .recharts-tooltip-label {
+    color: #4338ca; // насыщенный фиолетовый
+    font-weight: 600;
+  }
+
+  .recharts-tooltip-item {
+    color: #1f2937; // slate-800
+  }
+
+  .recharts-cartesian-axis-tick-value {
+    fill: #6b7280; // gray-500
+    font-size: 12px;
+  }
+
+  .recharts-line {
+    stroke: #7c3aed; // фиолетовая линия
+    stroke-width: 3px;
+  }
+
+  .recharts-line .recharts-dot {
+    display: none;
+  }
+}
+
+html[data-theme='light'] .empty-chart {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  font-size: 14px;
+  font-style: italic;
+}

@@ -62,3 +62,69 @@
     }
   }
 }
+
+html[data-theme='light'] .trades-table {
+  background-color: #ffffff;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: background 0.3s ease;
+
+  &__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #4f46e5; // основной фиолетовый
+    margin-bottom: 12px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    color: #1e293b; // text-slate-800
+
+    thead {
+      text-align: center;
+      color: #4f46e5;
+      font-weight: 500;
+
+      th {
+        padding: 10px 12px;
+        background-color: #f3f4f6;
+        border-bottom: 1px solid #e5e7eb;
+      }
+    }
+
+    tbody {
+      tr {
+        border-top: 1px solid #e5e7eb;
+
+        &:last-child {
+          border-bottom: none;
+        }
+
+        td {
+          text-align: center;
+          padding: 10px 12px;
+        }
+      }
+    }
+  }
+
+  .badge {
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-weight: bold;
+    font-size: 12px;
+    color: #ffffff;
+    display: inline-block;
+
+    &.buy {
+      background-color: #10b981;
+    }
+
+    &.sell {
+      background-color: #ef4444;
+    }
+  }
+}

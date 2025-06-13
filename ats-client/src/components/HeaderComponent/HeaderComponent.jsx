@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import './HeaderComponent.scss';
 import logo from '../../assets/logo/logo.png';
 import { toast } from 'react-hot-toast';
+import ThemeSwitcher from '../ThemeSwitch/ThemeSwitch';
 
 const HeaderComponent = ({ user, onLogout }) => {
 
@@ -79,6 +80,9 @@ const HeaderComponent = ({ user, onLogout }) => {
               </li>
             </>
           )}
+          <li className='header__menu-item'>
+            <ThemeSwitcher />
+          </li>
         </ul>
       </nav>
     </header>
