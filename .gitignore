@@ -33,3 +33,6 @@ __pycache__/
 # Docker
 *.pid
 docker-compose.override.yml
+
+# Experimental framework (lab) – local data cache
+server/.lab_cache/
