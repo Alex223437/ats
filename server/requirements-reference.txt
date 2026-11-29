@@ -1,0 +1,6 @@
+-r requirements-dev.txt
+# Independent reference implementation for the differential test of lab.engine
+# (tests/lab/test_engine_reference.py). Not needed to run the platform.
+pandas<3
+vectorbt>=0.26
+plotly<6
