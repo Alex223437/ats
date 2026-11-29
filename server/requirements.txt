@@ -19,3 +19,4 @@ apscheduler
 tensorflow==2.19.0
 ta 
 imbalanced-learn
+pyarrow

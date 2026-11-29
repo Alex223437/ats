@@ -1,0 +1,43 @@
+name: lab
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/lab/**"
+      - "server/tests/**"
+      - "server/pyproject.toml"
+      - "server/requirements-lab.txt"
+      - "server/requirements-dev.txt"
+      - ".github/workflows/lab.yml"
+  pull_request:
+    paths:
+      - "server/lab/**"
+      - "server/tests/**"
+      - "server/pyproject.toml"
+      - "server/requirements-lab.txt"
+      - "server/requirements-dev.txt"
+      - ".github/workflows/lab.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 installs pandas 2.x, 3.11 (as in the Docker image) installs pandas 3.x.
+        python-version: ["3.10", "3.11"]
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: server/requirements-*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check lab tests
+      - run: ruff format --check lab tests
+      - run: pytest
