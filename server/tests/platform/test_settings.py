@@ -6,7 +6,7 @@ import pytest
 
 import settings as settings_module
 
-ENV_KEYS = ("SECRET_KEY", "CORS_ORIGINS", "COOKIE_SECURE", "COOKIE_SAMESITE")
+ENV_KEYS = ("SECRET_KEY", "CORS_ORIGINS", "COOKIE_SECURE", "COOKIE_SAMESITE", "COOKIE_PATH")
 STRONG_KEY = "k" * 48
 
 
@@ -63,8 +63,19 @@ def test_cors_origins_from_environment(load_settings, value, expected):
 
 def test_cookie_defaults_suit_a_same_site_deployment(load_settings):
     settings = load_settings(SECRET_KEY=STRONG_KEY)
-    assert settings.auth_cookie_options() == {"httponly": True, "secure": True, "samesite": "lax"}
+    assert settings.auth_cookie_options() == {
+        "httponly": True,
+        "secure": True,
+        "samesite": "lax",
+        "path": "/",
+    }
     settings.validate_settings()
+
+
+def test_cookie_can_be_limited_to_the_application_path(load_settings):
+    settings = load_settings(SECRET_KEY=STRONG_KEY, COOKIE_PATH="/ats/")
+    settings.validate_settings()
+    assert settings.auth_cookie_options()["path"] == "/ats/"
 
 
 @pytest.mark.parametrize(
@@ -72,6 +83,7 @@ def test_cookie_defaults_suit_a_same_site_deployment(load_settings):
     [
         ({"COOKIE_SAMESITE": "sometimes"}, "must be one of"),
         ({"COOKIE_SAMESITE": "none", "COOKIE_SECURE": "false"}, "requires COOKIE_SECURE"),
+        ({"COOKIE_PATH": "ats"}, "must start with"),
     ],
 )
 def test_invalid_cookie_settings_are_refused(load_settings, env, message):

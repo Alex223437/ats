@@ -2,16 +2,29 @@
 # Deploy or update ATS on the VPS. Run as root from the repository clone:
 #   /opt/ats/deploy/deploy.sh            # deploy the main branch
 #   BRANCH=some-branch /opt/ats/deploy/deploy.sh
+# Where the application is published (BASE_PATH, PUBLIC_URL) is set in deploy/.env.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BRANCH="${BRANCH:-main}"
-WEB_ROOT="${WEB_ROOT:-/www/wwwroot/ats.olrosa.com}"
+WEB_ROOT="${WEB_ROOT:-/www/wwwroot/ats}"
 API_URL="http://127.0.0.1:8090/docs"
 COMPOSE=(docker compose -f "$REPO_DIR/deploy/docker-compose.yml")
 
 cd "$REPO_DIR"
 [ -f deploy/.env ] || { echo "deploy/.env is missing (see deploy/.env.example)"; exit 1; }
+
+# Read one value from deploy/.env without executing the file.
+env_value() {
+    sed -n "s/^$1=//p" deploy/.env | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+}
+BASE_PATH="$(env_value BASE_PATH)"
+BASE_PATH="${BASE_PATH:-/}"
+PUBLIC_URL="$(env_value PUBLIC_URL)"
+case "$BASE_PATH" in
+    / | /*/) ;;
+    *) echo "BASE_PATH must start and end with '/', got '$BASE_PATH'"; exit 1 ;;
+esac
 
 echo "==> Code: $BRANCH"
 git fetch --prune origin
@@ -35,8 +48,9 @@ for attempt in $(seq 1 90); do
     sleep 2
 done
 
-echo "==> Frontend"
-docker run --rm -v "$REPO_DIR/ats-client:/app" -w /app -e VITE_API_URL=/api node:20-alpine \
+echo "==> Frontend for $BASE_PATH"
+docker run --rm -v "$REPO_DIR/ats-client:/app" -w /app \
+    -e VITE_BASE_PATH="$BASE_PATH" -e VITE_API_URL="${BASE_PATH}api" node:20-alpine \
     sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build"
 mkdir -p "$WEB_ROOT"
 # Keep the Let's Encrypt validation directory and the aaPanel marker file.
@@ -48,4 +62,11 @@ rm -rf "$REPO_DIR/ats-client/node_modules" "$REPO_DIR/ats-client/dist"
 echo "==> Removing unused images"
 docker image prune -f >/dev/null
 
-echo "Done: https://ats.olrosa.com"
+if [ -n "$PUBLIC_URL" ]; then
+    echo "==> Public check"
+    for url in "$PUBLIC_URL" "${PUBLIC_URL}api/docs"; do
+        printf '    %s -> ' "$url"
+        curl -s -o /dev/null -w '%{http_code}\n' "$url" || echo "unreachable"
+    done
+fi
+echo "Done: ${PUBLIC_URL:-$WEB_ROOT}"

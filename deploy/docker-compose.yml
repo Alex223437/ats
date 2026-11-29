@@ -28,6 +28,11 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://ats:${POSTGRES_PASSWORD}@db:5432/ats
+      # Public path of the application (BASE_PATH in deploy/.env, e.g. /ats/):
+      # nginx strips <BASE_PATH>api before the API, which needs to know it for
+      # Swagger UI; the authentication cookie is limited to the application path.
+      ROOT_PATH: ${BASE_PATH:-/}api
+      COOKIE_PATH: ${BASE_PATH:-/}
     ports:
       - "127.0.0.1:8090:8000"
     depends_on:

@@ -31,6 +31,9 @@ CORS_ORIGINS = [
 # API; "none" is only needed when they live on different sites (and needs Secure).
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").strip().lower() not in _FALSE_VALUES
 COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
+# When the application lives under a path of a shared host (e.g. /ats/), the cookie
+# is limited to that path so the other applications on the host never receive it.
+COOKIE_PATH = os.getenv("COOKIE_PATH", "/").strip() or "/"
 
 
 def require_secret_key() -> str:
@@ -48,7 +51,12 @@ def require_secret_key() -> str:
 
 def auth_cookie_options() -> dict:
     """Attributes of the authentication cookie (shared by login, refresh and logout)."""
-    return {"httponly": True, "secure": COOKIE_SECURE, "samesite": COOKIE_SAMESITE}
+    return {
+        "httponly": True,
+        "secure": COOKIE_SECURE,
+        "samesite": COOKIE_SAMESITE,
+        "path": COOKIE_PATH,
+    }
 
 
 def validate_settings() -> None:
@@ -61,3 +69,5 @@ def validate_settings() -> None:
         )
     if COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
         raise RuntimeError("COOKIE_SAMESITE=none requires COOKIE_SECURE=true (browsers drop it)")
+    if not COOKIE_PATH.startswith("/"):
+        raise RuntimeError(f"COOKIE_PATH must start with '/', got {COOKIE_PATH!r}")

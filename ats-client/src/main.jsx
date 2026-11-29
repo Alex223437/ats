@@ -5,9 +5,12 @@ import { AuthProvider } from './context/AuthContext';
 import App from './App.jsx';
 import './index.css';
 
+// Routes are relative to the public path of the build ('/' or e.g. '/ats/').
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <AuthProvider>
         <App />
       </AuthProvider>

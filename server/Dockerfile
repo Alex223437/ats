@@ -20,4 +20,9 @@ EXPOSE 8000
 
 # Database migrations, then the API. PORT can be set by the host (default 8000).
 # exec: uvicorn receives stop signals and shuts the scheduler down cleanly.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# --ws none: the API has no WebSocket endpoints, and the websockets 10.4 pinned by
+#   alpaca-trade-api is too old for uvicorn's default WebSocket protocol (it crashes
+#   at startup with "cannot import name 'ServerProtocol'").
+# --root-path: public prefix of the API when nginx strips it (e.g. /ats/api), so that
+#   Swagger UI loads the schema from the right address.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --ws none --root-path \"${ROOT_PATH:-}\" --proxy-headers --forwarded-allow-ips='*'"]
