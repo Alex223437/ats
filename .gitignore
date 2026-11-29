@@ -36,3 +36,7 @@ docker-compose.override.yml
 
 # Experimental framework (lab) – local data cache
 server/.lab_cache/
+
+# Production configuration lives only on the server
+deploy/.env
+!deploy/.env.example

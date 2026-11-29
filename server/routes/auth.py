@@ -9,7 +9,7 @@ from database import get_db
 from models.user import User
 from schemas.user import UserCreate, UserResponse
 from services.security import get_password_hash, verify_password, create_access_token
-from settings import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+from settings import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, auth_cookie_options
 from models.strategy import Strategy
 
 auth_router = APIRouter()
@@ -106,10 +106,8 @@ def login(
     response.set_cookie(
         key="access_token",
         value=access_token,
-        httponly=True,
-        secure=True,  
-        samesite="None",
-        max_age=60 * 60 * 24
+        max_age=60 * 60 * 24,
+        **auth_cookie_options(),
     )
     return response
 
@@ -142,10 +140,8 @@ def refresh_token(
         response.set_cookie(
             key="access_token",
             value=new_token,
-            httponly=True,
-            secure=True,  
-            samesite="None",
-            max_age=60 * 60 * 24
+            max_age=60 * 60 * 24,
+            **auth_cookie_options(),
         )
         return {"message": "Token refreshed"}
 
@@ -156,5 +152,5 @@ def refresh_token(
 @auth_router.post("/logout")
 def logout():
     response = JSONResponse(content={"message": "Logged out"})
-    response.delete_cookie("access_token")
+    response.delete_cookie("access_token", **auth_cookie_options())
     return response

@@ -18,13 +18,13 @@ from routes.trades import trades_router
 from routes.user import user_router
 from routes.user_stock import user_stock_router
 from scheduler import start_strategy_scheduler, stop_strategy_scheduler
-from settings import require_secret_key
+from settings import CORS_ORIGINS, validate_settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Fail at startup, not at the first login, when the signing key is missing.
-    require_secret_key()
+    # Fail at startup, not at the first login, on a missing or weak signing key.
+    validate_settings()
     # Started here rather than at import time: importing main.py twice
     # (reloader, several workers) used to start duplicate schedulers.
     start_strategy_scheduler(engine)
@@ -34,14 +34,16 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-# Configure CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://ats-client-sidoryk.onrender.com"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Only needed when the frontend runs on another origin (e.g. the Vite dev server);
+# in production nginx serves both from one origin and CORS_ORIGINS is empty.
+if CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 app.include_router(stock_router)
 app.include_router(auth_router)
