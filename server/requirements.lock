@@ -68,6 +68,8 @@ gast==0.7.0
     # via tensorflow
 google-pasta==0.2.0
     # via tensorflow
+greenlet==3.5.6
+    # via sqlalchemy
 grpcio==1.85.4
     # via
     #   tensorboard
@@ -234,7 +236,7 @@ six==1.17.0
     #   tensorflow
 sklearn-compat==0.1.6
     # via imbalanced-learn
-sqlalchemy==2.1.9
+sqlalchemy==2.0.58
     # via
     #   -r requirements.txt
     #   alembic
