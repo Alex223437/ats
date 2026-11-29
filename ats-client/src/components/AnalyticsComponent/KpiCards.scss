@@ -2,6 +2,29 @@
   display: flex;
   gap: 24px;
   grid-column: span 2;
+  &--compare {
+    grid-column: span 2;
+    display: flex;
+    gap: 20px;
+    width: 100%;
+    .kpi-card:nth-child(2) {
+      grid-column: span 2;
+    }
+  }
+  &__column {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    .kpi-cards__title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: #a5b4fc;
+      grid-column: span 2;
+    }
+    
+  }
 }
 
 .kpi-card {
@@ -29,6 +52,8 @@
     }
   }
 }
+
+
 
 html[data-theme='light'] .kpi-cards {
   display: flex;

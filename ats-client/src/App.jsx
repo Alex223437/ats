@@ -1,7 +1,7 @@
 import { useState, useEffect, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthContext } from './context/AuthContext';
-import { Toaster } from 'react-hot-toast';
+import ThemeAwareToaster from './ThemeAwareToaster';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import HeaderComponent from './components/HeaderComponent/HeaderComponent';
 import './App.css';
@@ -15,6 +15,7 @@ const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'));
 const BacktestPage = lazy(() => import('./pages/Backtest/BacktestPage'));
 const TradingPage = lazy(() => import('./pages/Trading/TradingPage'));
 const SettingsPage = lazy(() => import('./pages/Settings/SettingsPage'));
+
 
 const App = () => {
   const { user, logout, loading } = useAuthContext();
@@ -55,37 +56,7 @@ const App = () => {
           <Route path="/backtest" element={user ? <BacktestPage /> : <Navigate to="/login" replace />} />
         </Routes>
       </main>
-      <Toaster position="top-right" toastOptions={{
-        duration: 4000,
-        style: {
-          borderRadius: '12px',
-          backdropFilter: 'blur(12px)',
-          padding: '16px',
-          color: '#f1f5f9',
-          fontWeight: 500,
-        },
-        success: {
-          style: {
-            background: 'rgba(34, 197, 94, 0.25)',
-            border: '1px solid #22c55e',
-            boxShadow: '0 8px 20px rgba(34, 197, 94, 0.4)',
-          },
-        },
-        error: {
-          style: {
-            background: 'rgba(239, 68, 68, 0.25)',
-            border: '1px solid #ef4444',
-            boxShadow: '0 8px 20px rgba(239, 68, 68, 0.4)',
-          },
-        },
-        blank: {
-          style: {
-            background: 'rgba(30, 27, 75, 0.4)',
-            border: '1px solid #a5b4fc',
-            boxShadow: '0 8px 20px rgba(124, 58, 237, 0.2)',
-          },
-        },
-      }} />
+      <ThemeAwareToaster/>
     </div>
   );
 };

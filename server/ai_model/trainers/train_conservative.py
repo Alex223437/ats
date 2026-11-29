@@ -24,7 +24,7 @@ FEATURE_COLUMNS = [
 ]
 SEQUENCE_LENGTH = 30
 TARGET_COLUMN = "Close"
-HORIZON = 6
+HORIZON = 3
 
 
 def generate_labels(df: pd.DataFrame, horizon=HORIZON) -> pd.DataFrame:

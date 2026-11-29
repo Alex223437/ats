@@ -10,12 +10,16 @@ const ActiveStrategies = ({ strategies = [], loading, onStop, onViewLogs }) => {
   const formatDate = (isoString) => {
     if (!isoString) return '—';
     const date = new Date(isoString);
-    return date.toLocaleString('en-GB', {
+
+    const offsetDate = new Date(date.getTime() + 2 * 60 * 60 * 1000);
+
+    return offsetDate.toLocaleString('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      hour12: false,
     });
   };
 

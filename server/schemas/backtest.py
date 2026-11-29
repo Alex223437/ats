@@ -3,7 +3,8 @@ from typing import Dict, Optional, List
 from datetime import datetime
 
 class BacktestRequest(BaseModel):
-    strategy_id: int
+    strategy_id: Optional[int] = None
+    strategy_ids: Optional[List[int]] = None
     ticker: str
     parameters: Optional[Dict] = {}
     start_date: datetime

@@ -80,3 +80,50 @@
     }
   }
 }
+
+html[data-theme='light'] {
+  .strategy-grid {
+    .tensorflow-icon path {
+      fill: #6366f1; // более нейтральный сине-фиолетовый
+    }
+
+    .model-status-card {
+      background-color: #f9fafb;
+      color: #1f2937;
+      box-shadow: inset 0 0 0 1px #c7d2fe;
+      border-radius: 8px;
+
+      .model-header {
+        h3 {
+          color: #4f46e5;
+        }
+
+        .model-tag {
+          background-color: #dcfce7;
+          color: #16a34a;
+        }
+      }
+
+      .model-info {
+        color: #374151;
+      }
+
+      .model-actions {
+        button {
+          background-color: #ef4444;
+          color: #ffffff;
+
+          &:hover {
+            background-color: #b91c1c;
+          }
+
+          &:disabled {
+            background-color: #fca5a5;
+            color: #ffffff;
+            opacity: 0.6;
+          }
+        }
+      }
+    }
+  }
+}

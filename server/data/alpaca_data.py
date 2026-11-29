@@ -2,7 +2,7 @@ import requests
 import pandas as pd
 import os
 from dotenv import load_dotenv
-from datetime import datetime
+from datetime import datetime, timedelta
 
 load_dotenv()
 
@@ -63,3 +63,24 @@ def fetch_history_alpaca(
 
     print(f"Получено {len(df)} записей по {symbol} с Alpaca")
     return df
+
+def fetch_long_history(symbol, start, end, timeframe="1Hour"):
+
+    delta = timedelta(days=29)
+    current = start
+    frames = []
+
+    while current < end:
+        next_end = min(current + delta, end)
+        df = fetch_history_alpaca(symbol, current, next_end, timeframe)
+        if not df.empty:
+            frames.append(df)
+        current = next_end
+
+    if frames:
+        result = pd.concat(frames).sort_index()
+        print(f"[fetch_long_history] Merged {len(frames)} chunks, total rows: {len(result)}")
+        return result
+    else:
+        print("[fetch_long_history] No data retrieved for the requested period")
+        return pd.DataFrame()

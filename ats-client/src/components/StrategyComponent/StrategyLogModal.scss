@@ -21,3 +21,15 @@
   margin-top: 10px;
   white-space: pre-wrap;
 }
+
+html[data-theme='light'] {
+  .modal-overlay {
+    background-color: rgba(249, 250, 251, 0.8); // мягкий светлый оверлей
+  }
+
+  .debug-json {
+    background: #f3f4f6;
+    color: #1e293b;
+    border: 1px solid #e5e7eb;
+  }
+}

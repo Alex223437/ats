@@ -6,7 +6,8 @@ numpy
 python-dotenv
 alembic
 psycopg2-binary
-passlib[bcrypt]
+bcrypt==3.2.2
+passlib==1.7.4
 email-validator
 pydantic[email]
 requests
