@@ -1,0 +1,95 @@
+name: image
+
+# Builds the production image and starts the stack the way deploy/deploy.sh does on
+# the server: PostgreSQL, Alembic migrations from an empty database, the API behind
+# the /ats/ prefix, the scheduler, and the frontend build for /ats/.
+# The unit tests cannot see this layer: a lock file that installs fine can still
+# produce an image that does not start (websockets 10.4 vs uvicorn, SQLAlchemy 2.1
+# vs psycopg2 – both found only when deploying).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "deploy/**"
+      - "ats-client/**"
+      - ".github/workflows/image.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "deploy/**"
+      - "ats-client/**"
+      - ".github/workflows/image.yml"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE: docker compose -f deploy/docker-compose.yml
+      API: http://127.0.0.1:8090
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configuration as on the server
+        run: |
+          install -m 600 deploy/.env.example deploy/.env
+          sed -i -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+                 -e "s/^SECRET_KEY=$/SECRET_KEY=$(openssl rand -hex 32)/" \
+                 -e "s/^SMTP_PASS=$/SMTP_PASS=unused/" deploy/.env
+
+      - name: Build the image, start PostgreSQL and the API
+        run: $COMPOSE up -d --build
+
+      - name: Wait for the API (migrations run first)
+        run: |
+          for attempt in $(seq 1 90); do
+            curl -fsS -o /dev/null "$API/docs" && exit 0
+            sleep 2
+          done
+          echo "The API did not start"; exit 1
+
+      - name: API behind the /ats/api prefix
+        run: |
+          set -euo pipefail
+          # Swagger UI and the schema know the public prefix (nginx strips it).
+          docs=$(curl -fsS "$API/docs")
+          grep -q "/ats/api/openapi.json" <<< "$docs"
+          curl -fsS "$API/openapi.json" | python3 -c \
+            "import json, sys; assert json.load(sys.stdin)['servers'] == [{'url': '/ats/api'}]"
+          # Account, login cookie limited to /ats/, session, anonymous request.
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"email":"ci@example.com","password":"Passw0rd!x","username":"ci"}' "$API/register"
+          cookie=$(curl -fsS -D - -o /dev/null -d 'username=ci@example.com&password=Passw0rd!x' \
+            "$API/token" | grep -i '^set-cookie: access_token=' | tr -d '\r')
+          echo "$cookie" | sed -E 's/access_token=[^;]+/access_token=<jwt>/'
+          grep -q 'Path=/ats/' <<< "$cookie"
+          token=$(echo "$cookie" | sed -E 's/.*access_token=([^;]+).*/\1/')
+          curl -fsS -o /dev/null -H "Cookie: access_token=$token" "$API/users/me"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$API/users/me")" = 401
+          # Redirects built by the API keep the public host, scheme and prefix.
+          headers=$(curl -s -D - -o /dev/null -H "Host: demo.olrosa.com" -H "X-Forwarded-Proto: https" \
+            -H "Cookie: access_token=$token" "$API/users/me/stocks")
+          grep -qi '^location: https://demo.olrosa.com/ats/api/users/me/stocks/' <<< "$headers"
+
+      - name: Scheduler started
+        run: $COMPOSE logs server | grep -q "Strategy scheduler started"
+
+      - name: Frontend build for /ats/ (as in deploy.sh)
+        run: |
+          docker run --rm -v "$PWD/ats-client:/app" -w /app \
+            -e VITE_BASE_PATH=/ats/ -e VITE_API_URL=/ats/api node:20-alpine \
+            sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build"
+          grep -q 'src="/ats/assets/' ats-client/dist/index.html
+
+      - name: Image size
+        run: docker image ls ats-server --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+
+      - name: Logs
+        if: failure()
+        run: $COMPOSE logs
+
+      - name: Stop
+        if: always()
+        run: $COMPOSE down -v
