@@ -33,10 +33,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configuration as on the server
+        # The API refuses to start without SMTP credentials (services/email_service.py);
+        # nothing is sent in this job.
         run: |
           install -m 600 deploy/.env.example deploy/.env
           sed -i -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
                  -e "s/^SECRET_KEY=$/SECRET_KEY=$(openssl rand -hex 32)/" \
+                 -e "s/^SMTP_USER=$/SMTP_USER=ci@example.com/" \
                  -e "s/^SMTP_PASS=$/SMTP_PASS=unused/" deploy/.env
 
       - name: Build the image, start PostgreSQL and the API
