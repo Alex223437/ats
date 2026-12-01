@@ -76,6 +76,14 @@ jobs:
             -H "Cookie: access_token=$token" "$API/users/me/stocks")
           grep -qi '^location: https://demo.olrosa.com/ats/api/users/me/stocks/' <<< "$headers"
 
+      - name: Image carries the lock file and Dockerfile it was built from
+        # deploy.sh compares them with the checkout to tell a dependency change
+        # (needs disk space for a whole new image) from a code-only change.
+        run: |
+          image=$(docker run --rm --entrypoint cat ats-server /app/requirements.lock /app/Dockerfile | sha256sum)
+          repo=$(cat server/requirements.lock server/Dockerfile | sha256sum)
+          test "$image" = "$repo"
+
       - name: Scheduler started
         run: $COMPOSE logs server | grep -q "Strategy scheduler started"
 
