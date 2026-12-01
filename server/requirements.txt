@@ -1,7 +1,7 @@
 fastapi
 uvicorn
-sqlalchemy
-pandas
+sqlalchemy>=2.0,<2.1  # 2.1 makes psycopg 3 the default PostgreSQL driver; the platform uses psycopg2
+pandas>=2.2,<3  # the platform code was written for pandas 2; lab supports both
 numpy
 python-dotenv
 alembic
@@ -17,6 +17,6 @@ matplotlib
 alpaca-trade-api
 apscheduler
 tensorflow==2.19.0
-ta 
+ta
 imbalanced-learn
 pyarrow

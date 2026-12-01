@@ -1,33 +1,28 @@
-# Используем официальный образ Python
-FROM python:3.11
+FROM python:3.11-slim
 
-# Устанавливаем системные зависимости (для tensorflow, matplotlib, и пр.)
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    libglib2.0-0 \
-    libsm6 \
-    libxext6 \
-    libxrender-dev \
-    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    # msgpack 1.0.3 (required by alpaca-trade-api) has no wheel for Python 3.11;
+    # its pure-Python variant installs without a compiler.
+    MSGPACK_PUREPYTHON=1
 
-# Устанавливаем рабочую директорию
 WORKDIR /app
 
-# Копируем файлы проекта в контейнер
-COPY . /app
-COPY requirements.txt /app/requirements.txt
-# dev only
-# COPY .env /app/.env 
+# Dependencies first: this layer is rebuilt only when the lock file changes.
+COPY requirements.lock .
+RUN pip install -r requirements.lock
 
-# Устанавливаем зависимости
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r /app/requirements.txt  
+COPY . .
 
-# Открываем порт для FastAPI
 EXPOSE 8000
 
-# Запускаем Alembic миграции и потом FastAPI
-CMD ["sh", "-c", "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT"]
-
-# dev 
-# CMD ["uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# Database migrations, then the API. PORT can be set by the host (default 8000).
+# exec: uvicorn receives stop signals and shuts the scheduler down cleanly.
+# --ws none: the API has no WebSocket endpoints, and the websockets 10.4 pinned by
+#   alpaca-trade-api is too old for uvicorn's default WebSocket protocol (it crashes
+#   at startup with "cannot import name 'ServerProtocol'").
+# --root-path: public prefix of the API when nginx strips it (e.g. /ats/api), so that
+#   Swagger UI loads the schema from the right address.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --ws none --root-path \"${ROOT_PATH:-}\" --proxy-headers --forwarded-allow-ips='*'"]

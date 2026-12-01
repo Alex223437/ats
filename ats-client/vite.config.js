@@ -8,7 +8,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd());
 
   return {
-    base: '/',
+    // Public path of the application: '/' on its own domain, e.g. '/ats/' when it is
+    // served under a path of a shared host (set by deploy/deploy.sh at build time).
+    base: env.VITE_BASE_PATH || '/',
     plugins: [react(), svgr()],
     resolve: {
       alias: {

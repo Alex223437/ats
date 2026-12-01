@@ -1,0 +1,48 @@
+# Production stack on the VPS: PostgreSQL + FastAPI backend.
+# The frontend is built into static files served by the host nginx (see deploy.sh),
+# which also terminates HTTPS and proxies /api/ to the backend.
+# Nothing here is reachable from the internet directly: the database has no
+# published port and the API listens on 127.0.0.1 only.
+
+name: ats
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ats
+      POSTGRES_USER: ats
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ats -d ats"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build: ../server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://ats:${POSTGRES_PASSWORD}@db:5432/ats
+      # Public path of the application (BASE_PATH in deploy/.env, e.g. /ats/):
+      # nginx strips <BASE_PATH>api before the API, which needs to know it for
+      # Swagger UI; the authentication cookie is limited to the application path.
+      ROOT_PATH: ${BASE_PATH:-/}api
+      COOKIE_PATH: ${BASE_PATH:-/}
+    ports:
+      - "127.0.0.1:8090:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - labcache:/app/.lab_cache
+    # The host also runs other services: cap the API (TensorFlow is memory hungry).
+    mem_limit: 1536m
+
+volumes:
+  pgdata:
+  labcache:
