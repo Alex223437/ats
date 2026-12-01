@@ -5,7 +5,7 @@ absl-py==2.5.1
     # via
     #   keras
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
 aiohappyeyeballs==2.7.1
     # via aiohttp
 aiohttp==3.14.5
@@ -27,7 +27,7 @@ anyio==4.16.0
 apscheduler==3.11.3
     # via -r requirements.txt
 astunparse==1.6.3
-    # via tensorflow
+    # via tensorflow-cpu
 attrs==26.1.0
     # via aiohttp
 bcrypt==5.0.0
@@ -57,7 +57,7 @@ email-validator==2.4.0
 fastapi==0.165.0
     # via -r requirements.txt
 flatbuffers==25.12.19
-    # via tensorflow
+    # via tensorflow-cpu
 fonttools==4.69.1
     # via matplotlib
 frozenlist==1.8.0
@@ -65,21 +65,21 @@ frozenlist==1.8.0
     #   aiohttp
     #   aiosignal
 gast==0.7.0
-    # via tensorflow
+    # via tensorflow-cpu
 google-pasta==0.2.0
-    # via tensorflow
+    # via tensorflow-cpu
 greenlet==3.5.6
     # via sqlalchemy
 grpcio==1.85.4
     # via
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
 h11==0.16.0
     # via uvicorn
 h5py==3.16.0
     # via
     #   keras
-    #   tensorflow
+    #   tensorflow-cpu
 idna==3.20
     # via
     #   anyio
@@ -93,11 +93,11 @@ joblib==1.6.0
     #   imbalanced-learn
     #   scikit-learn
 keras==3.15.1
-    # via tensorflow
+    # via tensorflow-cpu
 kiwisolver==1.5.1
     # via matplotlib
 libclang==18.1.1
-    # via tensorflow
+    # via tensorflow-cpu
 mako==1.4.3
     # via alembic
 markdown==3.11.4
@@ -115,7 +115,7 @@ mdurl==0.1.2
 ml-dtypes==0.7.0
     # via
     #   keras
-    #   tensorflow
+    #   tensorflow-cpu
 msgpack==1.0.3
     # via alpaca-trade-api
 multidict==7.2.1
@@ -141,11 +141,11 @@ numpy==2.1.3
     #   scipy
     #   ta
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
 opentelemetry-api==1.45.2
     # via fastapi
 opt-einsum==3.4.0
-    # via tensorflow
+    # via tensorflow-cpu
 optree==0.20.0
     # via keras
 packaging==26.4
@@ -154,7 +154,7 @@ packaging==26.4
     #   keras
     #   matplotlib
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
     #   wheel
 pandas==2.3.3
     # via
@@ -172,7 +172,7 @@ propcache==0.5.4
 protobuf==5.29.6
     # via
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
 psycopg2-binary==2.9.13
     # via -r requirements.txt
 pyarrow==26.0.1
@@ -209,7 +209,7 @@ requests==2.34.2
     # via
     #   -r requirements.txt
     #   alpaca-trade-api
-    #   tensorflow
+    #   tensorflow-cpu
 rich==15.0.0
     # via keras
 rsa==4.9.1
@@ -226,14 +226,14 @@ scipy==1.17.1
 setuptools==84.2.1
     # via
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
 six==1.17.0
     # via
     #   astunparse
     #   ecdsa
     #   google-pasta
     #   tensorboard
-    #   tensorflow
+    #   tensorflow-cpu
 sklearn-compat==0.1.6
     # via imbalanced-learn
 sqlalchemy==2.0.58
@@ -245,15 +245,15 @@ starlette==1.10.0
 ta==0.11.0
     # via -r requirements.txt
 tensorboard==2.19.0
-    # via tensorflow
+    # via tensorflow-cpu
 tensorboard-data-server==0.7.2
     # via tensorboard
-tensorflow==2.19.0
+tensorflow-cpu==2.19.0
     # via -r requirements.txt
 tensorflow-io-gcs-filesystem==0.37.1
-    # via tensorflow
+    # via tensorflow-cpu
 termcolor==3.3.0
-    # via tensorflow
+    # via tensorflow-cpu
 threadpoolctl==3.8.0
     # via
     #   imbalanced-learn
@@ -272,7 +272,7 @@ typing-extensions==4.16.0
     #   pydantic-core
     #   sqlalchemy
     #   starlette
-    #   tensorflow
+    #   tensorflow-cpu
     #   typing-inspection
 typing-inspection==0.4.5
     # via
@@ -299,6 +299,6 @@ werkzeug==3.1.9
 wheel==0.48.0
     # via astunparse
 wrapt==2.5.2
-    # via tensorflow
+    # via tensorflow-cpu
 yarl==1.25.1
     # via aiohttp
