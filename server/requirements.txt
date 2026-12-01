@@ -16,7 +16,7 @@ scikit-learn
 matplotlib
 alpaca-trade-api
 apscheduler
-tensorflow==2.19.0
+tensorflow-cpu==2.19.0  # CPU-only build: the server has no GPU, and the image is ~1 GB smaller
 ta
 imbalanced-learn
 pyarrow
