@@ -24,6 +24,8 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.data` | kanonický formát barů, zdroj Alpaca (stránkování, úpravy o korporátní akce), cache | hotovo |
 | `lab.engine` | simulace obchodování: vstup na open následujícího baru, SL/TP podle high/low, náklady a skluz, equity se složeným úročením | hotovo |
 | `lab.metrics` | výkonnostní a rizikové metriky z periodických výnosů (Sharpe, Sortino, MaxDD, Calmar, statistiky obchodů) | hotovo |
+| `lab.features` | příznaky modelů jen z minulosti (výnosy, volatilita, vzdálenost od klouzavých průměrů, RSI, MACD, Bollinger %B, ATR, gap, rozpětí, z-skóre objemu) | hotovo |
+| `lab.labels` | cílové veličiny sladěné s exekucí (výnos open→open od následujícího baru), trénovací množina jen z dat do data řezu | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
 | `lab.models` | jednotné rozhraní pro klasické ML modely a neuronové sítě, škálování jen v rámci trénovacího okna | plán |
 | `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
@@ -108,3 +110,20 @@ REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
 - Poměr s nulovým jmenovatelem (bez variability, bez propadu) je NaN.
 - Shoda s nezávislou implementací (vectorbt) je ověřena v testu
   `tests/lab/test_metrics_reference.py` (relativní tolerance 1e-12).
+
+## Příznaky a cílové veličiny (`lab.features`, `lab.labels`)
+
+- Každý příznak v čase t závisí jen na barech do t včetně. Test ověřuje, že přidání
+  pozdějších barů nezmění žádnou dřívější hodnotu žádného příznaku.
+- Příznaky jsou bezrozměrné (výnosy, poměry, z-skóre), jeden model lze proto trénovat
+  na více instrumentech.
+- Sada příznaků je pojmenovaná a verzovaná (`DEFINITIONS_VERSION`,
+  `feature_set_fingerprint`): zmrazený model nese otisk sady, se kterou byl trénován.
+- Exponenciální průměry začínají prvním barem; po 500 barech (`HISTORY_BARS`) je vliv
+  začátku menší než 1e-9, denní běh na posledních 500 barech tedy odpovídá backtestu.
+- Cílová veličina je výnos od otevření následujícího baru přes h barů (open → open),
+  protože signál z close baru t se vykoná na open baru t + 1. Test „orákula“ (skutečný
+  směr obchodovaný enginem bez nákladů nikdy neprodělá) ověřuje, že časování štítků
+  a exekuce sedí.
+- Trénovací množina se počítá jen z barů do data řezu: posledních h + 1 barů nemá
+  štítek a vypadne, purge konce trénovacího okna tedy plyne přímo z konstrukce.
