@@ -20,7 +20,9 @@ Protocol (thesis methodology: tuning only on training and validation windows):
 Families: regularised logistic regression and gradient-boosted trees on the feature
 vector of the decision bar (``lab.models``), the CNN-LSTM network on a window of past
 bars (``lab.neural``). Every fit is recorded with its duration and, for the network, the
-training history (loss and stopping loss per epoch and seed).
+training history (loss and stopping loss per epoch and seed). Networks are trained in a
+fresh process each (``ISOLATED_FAMILIES``): TensorFlow keeps part of the memory of every
+network it has trained, so a single process would grow with every fit.
 
 Rules (buy-and-hold, SMA crossover) are evaluated on the same period as references.
 Entry threshold and short side only change how probabilities map to positions, so one
@@ -33,8 +35,10 @@ import dataclasses
 import hashlib
 import itertools
 import math
+import multiprocessing
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -63,6 +67,10 @@ FACTORIES: dict[str, Callable[..., models.ProbabilityStrategy]] = {
     "gboost": models.gradient_boosting,
     "cnn_lstm": neural.cnn_lstm,
 }
+# Fitted in a fresh (spawned) process: TensorFlow retains ~20 MB of every network it has
+# trained in the process, a finished process returns everything. Every fit also starts
+# from the same state, independent of the fits before it.
+ISOLATED_FAMILIES: frozenset[str] = frozenset({"cnn_lstm"})
 
 
 @dataclass
@@ -152,6 +160,34 @@ def evaluate_signals(
     return Evaluation(summary, portfolio, sharpe, float(np.mean(exposure)), trades)
 
 
+def fit_candidate(
+    family: str,
+    params: Mapping[str, Any],
+    horizon: int,
+    bars_by_symbol: Mapping[str, pd.DataFrame],
+    train_end: pd.Timestamp,
+) -> tuple[dict[str, Any], dict[str, pd.Series]]:
+    """Fit one candidate on the bars up to ``train_end``: its record and probabilities."""
+    started = time.perf_counter()
+    strategy = FACTORIES[family](**params, horizon=horizon)
+    strategy.fit(bars_by_symbol, end=train_end)
+    probabilities = {s: strategy.probability_up(b) for s, b in bars_by_symbol.items()}
+    record = {
+        "label": _fit_label(family, params, horizon),
+        "family": family,
+        "seconds": round(time.perf_counter() - started, 1),
+        **strategy.fit_info(),
+        "model": strategy.describe(),
+    }
+    return record, probabilities
+
+
+def _fit_in_fresh_process(*args: Any) -> tuple[dict[str, Any], dict[str, pd.Series]]:
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=1, mp_context=context) as pool:
+        return pool.submit(fit_candidate, *args).result()
+
+
 def _grid(params: Mapping[str, Sequence[Any]]) -> list[dict[str, Any]]:
     keys = sorted(params)
     return [
@@ -170,12 +206,16 @@ def run_tuning(
     short_sides: Sequence[bool] = DEFAULT_SHORT,
     costs: CostModel = DEFAULT_COSTS,
     progress: Callable[[str], None] = lambda message: None,
+    isolated: Collection[str] = ISOLATED_FAMILIES,
 ) -> dict[str, Any]:
     """Fit and evaluate every candidate; return the full report.
 
     The report is JSON-serialisable except ``returns``: a DataFrame of the daily
     portfolio returns on the validation period, one column per reference and trial
     (``lab.tune`` writes it as Parquet next to the JSON).
+
+    Families in ``isolated`` are fitted in a spawned process, which imports the main
+    module again: a script calling this needs ``if __name__ == "__main__":``.
     """
     train_end, valid_end = _end_of_day(train_end), _end_of_day(valid_end)
     if not train_end < valid_end:
@@ -202,21 +242,10 @@ def run_tuning(
     fits: list[dict[str, Any]] = []
     for family, params_grid in grid.items():
         for params, horizon in itertools.product(_grid(params_grid), horizons):
-            started = time.perf_counter()
-            strategy = FACTORIES[family](**params, horizon=horizon)
-            strategy.fit(bars_by_symbol, end=train_end)
-            probabilities = {s: strategy.probability_up(b) for s, b in bars_by_symbol.items()}
-            seconds = time.perf_counter() - started
-            fits.append(
-                {
-                    "label": _fit_label(family, params, horizon),
-                    "family": family,
-                    "seconds": round(seconds, 1),
-                    **strategy.fit_info(),
-                    "model": strategy.describe(),
-                }
-            )
-            progress(f"fit {fits[-1]['label']}: {seconds:.0f} s")
+            fit = _fit_in_fresh_process if family in isolated else fit_candidate
+            record, probabilities = fit(family, params, horizon, bars_by_symbol, train_end)
+            fits.append(record)
+            progress(f"fit {record['label']}: {record['seconds']:.0f} s")
             for entry, allow_short in itertools.product(entries, short_sides):
                 signals = {}
                 for symbol, p in probabilities.items():
@@ -282,8 +311,11 @@ __all__ = [
     "DEFAULT_HORIZONS",
     "DEFAULT_SHORT",
     "Evaluation",
+    "FACTORIES",
+    "ISOLATED_FAMILIES",
     "Trial",
     "code_fingerprint",
     "evaluate_signals",
+    "fit_candidate",
     "run_tuning",
 ]

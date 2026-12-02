@@ -109,6 +109,21 @@ def test_trial_labels_are_unique_and_reports_reproducible(market, report):
     assert again["trials"] == report["trials"]
 
 
+def test_isolated_fits_run_in_a_fresh_process_with_the_same_result(market, report):
+    # The network family is isolated by default; here the scikit-learn families are.
+    isolated = tuning.run_tuning(
+        market,
+        TRAIN_END,
+        VALID_END,
+        grid=SMALL_GRID,
+        horizons=(1,),
+        entries=(0.5, 0.55),
+        isolated=set(SMALL_GRID),
+    )
+    assert isolated["trials"] == report["trials"]
+    pd.testing.assert_frame_equal(isolated["returns"], report["returns"])
+
+
 def test_train_end_must_precede_valid_end(market):
     with pytest.raises(ValueError, match="before"):
         tuning.run_tuning(market, VALID_END, TRAIN_END, grid=SMALL_GRID)

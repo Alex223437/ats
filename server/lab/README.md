@@ -181,6 +181,13 @@ REQUIRE_TENSORFLOW=1 pytest
   jediný den krachu nesaturoval síť.
 - Trénovací okna se nematerializují: dávky se skládají z matice standardizovaných
   řádků (paměť roste s počtem barů, ne s délkou okna).
+- V ladění se každá síť trénuje v novém procesu (spawn): TensorFlow si v procesu
+  ponechává ~20 MB z každé natrénované sítě, ukončený proces vrátí vše a každý trénink
+  začíná ze stejného stavu. Výsledek v odděleném procesu je bitově shodný (test).
+  Skript, který volá `run_tuning`, proto potřebuje `if __name__ == "__main__":`.
+- Nároky (20 instrumentů × 2 743 barů, 2 vCPU): trénink se třemi semínky 41–77 s,
+  celá mřížka sítě (8 tréninků) ~8,5 min; proces se sítí ve špičce ~0,97 GB (z toho
+  ~0,65 GB samotný TensorFlow), hlavní proces ladění ~0,22 GB.
 - Reprodukovatelnost: pevná semínka a deterministické operace TensorFlow – stejná data
   dají stejné váhy (test). Pro každé ze tří semínek se trénuje jedna síť
   a pravděpodobnosti se průměrují, což snižuje závislost výsledku na inicializaci.
