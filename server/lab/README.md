@@ -23,7 +23,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | --- | --- | --- |
 | `lab.data` | kanonický formát barů, zdroj Alpaca (stránkování, úpravy o korporátní akce), cache | hotovo |
 | `lab.engine` | simulace obchodování: vstup na open následujícího baru, SL/TP podle high/low, náklady a skluz, equity se složeným úročením | hotovo |
-| `lab.metrics` | výkonnostní a rizikové metriky z periodických výnosů (Sharpe, Sortino, MaxDD, …) | plán |
+| `lab.metrics` | výkonnostní a rizikové metriky z periodických výnosů (Sharpe, Sortino, MaxDD, Calmar, statistiky obchodů) | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
 | `lab.models` | jednotné rozhraní pro klasické ML modely a neuronové sítě, škálování jen v rámci trénovacího okna | plán |
 | `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
@@ -90,3 +90,21 @@ pytest
 pip install -r requirements-reference.txt
 REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
 ```
+
+## Metriky (`lab.metrics`)
+
+- Všechny metriky vycházejí z jednoduchého výnosu každého baru křivky kapitálu, včetně
+  barů bez pozice (výnos 0 %), nikoli z výnosů jednotlivých obchodů. Platforma po
+  bakalářské práci annualizovala výnosy obchodů, a míchala tak různé doby držení.
+- Annualizace počtem period za rok (252 pro denní bary): průměr × 252, směrodatná
+  odchylka × √252; CAGR je geometrický.
+- Sharpe a Sortino počítají nadvýnos nad roční sazbou (bezriziková sazba, resp.
+  minimální požadovaný výnos; výchozí 0) převedenou na sazbu za periodu; směrodatná
+  odchylka je výběrová (`ddof=1`).
+- Sortino: downside deviation je odmocnina z průměru čtverců záporných odchylek od cíle
+  přes **všechna** období (Sortino a Price, 1994).
+- Maximální propad se měří od počátečního kapitálu: ztráta hned na prvním baru je propad.
+- Calmar = CAGR / |maximální propad| za celé období (ne klasických 36 měsíců).
+- Poměr s nulovým jmenovatelem (bez variability, bez propadu) je NaN.
+- Shoda s nezávislou implementací (vectorbt) je ověřena v testu
+  `tests/lab/test_metrics_reference.py` (relativní tolerance 1e-12).
