@@ -32,6 +32,28 @@ git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log -1 --format='    %h %s'
 
+# Disk space. Rebuilding the dependency layer puts a whole new image next to the
+# running one (the layer, its compressed copy and the unpacked image: ~5 GB with
+# TensorFlow), so it needs MIN_FREE_GB; a code-only change rebuilds just the last
+# layer. The running image carries the lock file and the Dockerfile it was built from.
+deps_hash() { cat server/requirements.lock server/Dockerfile | sha256sum | cut -d' ' -f1; }
+image_deps_hash() {
+    { docker run --rm --entrypoint cat ats-server /app/requirements.lock /app/Dockerfile \
+        2>/dev/null || true; } | sha256sum | cut -d' ' -f1
+}
+NEED_GB=1
+if [ "$(image_deps_hash)" != "$(deps_hash)" ]; then
+    echo "==> Dependencies changed: removing the build cache of the old ones"
+    docker builder prune -f >/dev/null
+    NEED_GB="${MIN_FREE_GB:-6}"
+fi
+FREE_GB="$(df --output=avail -BG "$(docker info --format '{{.DockerRootDir}}')" | tail -n 1 | tr -dc '0-9')"
+if [ "$FREE_GB" -lt "$NEED_GB" ]; then
+    echo "Only ${FREE_GB} GB free for Docker; building needs about ${NEED_GB} GB."
+    echo "The running version is untouched. Free some space and run deploy.sh again."
+    exit 1
+fi
+
 echo "==> Database and API"
 "${COMPOSE[@]}" up -d --build
 

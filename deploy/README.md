@@ -74,4 +74,11 @@ Kde je aplikace publikována, určují dvě hodnoty v `deploy/.env`:
 ```
 
 Migrace databáze (Alembic) se spouštějí automaticky při startu kontejneru API.
+
+Před sestavením `deploy.sh` kontroluje volné místo. Změna závislostí
+(`server/requirements.lock`, `server/Dockerfile`) znamená celý nový image vedle běžícího
+(~5 GB s TensorFlow): skript smaže zastaralou cache sestavení a vyžaduje `MIN_FREE_GB`
+(výchozí 6 GB). Změna jen v kódu přestaví poslední vrstvu a stačí 1 GB. Když místo
+nestačí, skončí dřív, než cokoli změní na běžící verzi.
+
 Logy: `docker compose -f /opt/ats/deploy/docker-compose.yml logs -f server`.
