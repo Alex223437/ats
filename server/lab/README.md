@@ -27,6 +27,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.features` | příznaky modelů jen z minulosti (výnosy, volatilita, vzdálenost od klouzavých průměrů, RSI, MACD, Bollinger %B, ATR, gap, rozpětí, z-skóre objemu) | hotovo |
 | `lab.labels` | cílové veličiny sladěné s exekucí (výnos open→open od následujícího baru), trénovací množina jen z dat do data řezu | hotovo |
 | `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
+| `lab.tuning` | výběr hyperparametrů na validačním období (trénink do data řezu, hodnocení enginem s náklady), záznam všech pokusů; CLI `python -m lab.tune` | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
 | `lab.models` | strategie za jedním rozhraním: buy-and-hold, SMA crossover, logistická regrese, gradient boosting (CNN+LSTM následuje) | částečně |
 | `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
@@ -149,3 +150,25 @@ REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
 - Test na syntetickém trhu se zasazeným vzorem (AR(1), φ = 0,4, teoretické maximum
   přesnosti znaménka ≈ 0,63) ověřuje, že se modely vzor naučí mimo trénovací vzorek
   (> 0,58), a že přepsání barů po datu řezu trénink nezmění.
+
+## Ladění hyperparametrů (`lab.tuning`, `python -m lab.tune`)
+
+- Každý kandidát se natrénuje na barech do `train_end` (trénovací množina nevidí nic
+  pozdějšího) a vyhodnotí se na validačním období `(train_end, valid_end]` enginem
+  s náklady: každý instrument jako samostatný účet se stejným kapitálem. Příznaky smí
+  použít dřívější bary (minulost), pozice existují jen ve validačním období.
+- Kritérium: Sharpeho poměr rovnoměrně váženého portfolia účtů (průměr jejich denních
+  výnosů, denní rebalancování).
+- Náklady experimentu: bez poplatků (Alpaca), skluz 5 bp na každý obchod, půjčovné
+  za short 1 % ročně.
+- Mřížka: logistická regrese C ∈ {0,01; 0,1; 1}; gradient boosting hloubka ∈ {2, 3},
+  learning rate ∈ {0,03; 0,1}, počet stromů ∈ {100, 300}; horizont 1 a 5 dní; vstupní
+  práh 0,50 / 0,52 / 0,55; long-only a long-short – celkem 132 pokusů.
+- Ukládají se **všechny** pokusy: jejich počet a rozptyl Sharpeho poměrů vstupují do
+  korekce na vícenásobné testování (Deflated Sharpe ratio). Na syntetickém trhu bez
+  vzoru mají pokusy směrodatnou odchylku Sharpeho poměru kolem 0,5 – výběr nejlepšího
+  bez korekce by byl optimistický.
+- Za každou rodinu modelů se vybere nejlepší pokus; před forward testem se přetrénuje
+  na všech barech do data zmrazení.
+- Pravidla (buy-and-hold, SMA 50/200) se vyhodnotí na stejném období jako reference.
+- Zpráva (JSON) obsahuje otisky dat každého instrumentu a otisk zdrojového kódu `lab`.
