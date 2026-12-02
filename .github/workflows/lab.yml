@@ -53,6 +53,6 @@ jobs:
           cache: pip
           cache-dependency-path: server/requirements-*.txt
       - run: pip install -r requirements-reference.txt
-      - run: pytest tests/lab/test_engine_reference.py
+      - run: pytest tests/lab/*_reference.py
         env:
           REQUIRE_REFERENCE: "1"
