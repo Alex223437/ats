@@ -12,9 +12,15 @@ Protocol (thesis methodology: tuning only on training and validation windows):
 4. Objective: Sharpe ratio of the equal-weight portfolio of these accounts (the mean of
    their daily returns, rebalanced daily).
 5. Every trial is kept: the number of trials and the spread of their Sharpe ratios
-   enter the multiple-testing correction (Deflated Sharpe ratio) later.
+   enter the multiple-testing correction (Deflated Sharpe ratio) later, the daily
+   portfolio returns of all trials the bootstrap and data-snooping tests.
 6. Per model family the best trial is selected; it is refitted on all bars up to the
    freeze date before the forward test.
+
+Families: regularised logistic regression and gradient-boosted trees on the feature
+vector of the decision bar (``lab.models``), the CNN-LSTM network on a window of past
+bars (``lab.neural``). Every fit is recorded with its duration and, for the network, the
+training history (loss and stopping loss per epoch and seed).
 
 Rules (buy-and-hold, SMA crossover) are evaluated on the same period as references.
 Entry threshold and short side only change how probabilities map to positions, so one
@@ -27,6 +33,7 @@ import dataclasses
 import hashlib
 import itertools
 import math
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,7 +42,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import metrics, models
+from . import metrics, models, neural
 from .data import frame_fingerprint
 from .engine import CostModel, ExecutionConfig, run_backtest
 
@@ -44,15 +51,34 @@ DEFAULT_COSTS = CostModel(commission_bps=0.0, slippage_bps=5.0, borrow_bps_per_y
 DEFAULT_GRID: dict[str, dict[str, Sequence[Any]]] = {
     "logreg": {"C": (0.01, 0.1, 1.0)},
     "gboost": {"max_depth": (2, 3), "learning_rate": (0.03, 0.1), "max_iter": (100, 300)},
+    # Other network parameters: defaults of lab.neural.CnnLstmStrategy (three seeds).
+    "cnn_lstm": {"window": (30, 60), "units": (16, 32)},
 }
 DEFAULT_HORIZONS: tuple[int, ...] = (1, 5)
 DEFAULT_ENTRIES: tuple[float, ...] = (0.50, 0.52, 0.55)
 DEFAULT_SHORT: tuple[bool, ...] = (False, True)
 
-FACTORIES: dict[str, Callable[..., models.ClassifierStrategy]] = {
+FACTORIES: dict[str, Callable[..., models.ProbabilityStrategy]] = {
     "logreg": models.logistic_regression,
     "gboost": models.gradient_boosting,
+    "cnn_lstm": neural.cnn_lstm,
 }
+
+
+@dataclass
+class Evaluation:
+    """Signals of all instruments evaluated on the validation period."""
+
+    portfolio: dict[str, float]  # metrics of the equal-weight portfolio
+    returns: pd.Series  # its daily returns
+    per_symbol_sharpe: dict[str, float]
+    mean_exposure: float
+    trades: int
+
+
+def _fit_label(family: str, params: Mapping[str, Any], horizon: int) -> str:
+    params = ",".join(f"{k}={v}" for k, v in sorted(params.items()))
+    return f"{family}[{params}] h={horizon}"
 
 
 @dataclass
@@ -62,20 +88,32 @@ class Trial:
     horizon: int
     entry: float
     allow_short: bool
-    portfolio: dict[str, float]
-    per_symbol_sharpe: dict[str, float]
-    mean_exposure: float
-    trades: int
+    evaluation: Evaluation = field(repr=False)
     label: str = field(init=False)
 
     def __post_init__(self) -> None:
-        params = ",".join(f"{k}={v}" for k, v in sorted(self.params.items()))
         side = "ls" if self.allow_short else "long"
-        self.label = f"{self.family}[{params}] h={self.horizon} entry={self.entry} {side}"
+        fit = _fit_label(self.family, self.params, self.horizon)
+        self.label = f"{fit} entry={self.entry} {side}"
 
     @property
     def sharpe(self) -> float:
-        return self.portfolio["sharpe"]
+        return self.evaluation.portfolio["sharpe"]
+
+    def record(self) -> dict[str, Any]:
+        e = self.evaluation
+        return {
+            "label": self.label,
+            "family": self.family,
+            "params": self.params,
+            "horizon": self.horizon,
+            "entry": self.entry,
+            "allow_short": self.allow_short,
+            "portfolio": e.portfolio,
+            "per_symbol_sharpe": e.per_symbol_sharpe,
+            "mean_exposure": e.mean_exposure,
+            "trades": e.trades,
+        }
 
 
 def _ts(value: pd.Timestamp | str) -> pd.Timestamp:
@@ -95,8 +133,8 @@ def evaluate_signals(
     train_end: pd.Timestamp,
     valid_end: pd.Timestamp,
     execution: ExecutionConfig,
-) -> tuple[dict[str, float], dict[str, float], float, int]:
-    """Portfolio metrics, per-symbol Sharpe, mean exposure and trades on the validation period."""
+) -> Evaluation:
+    """Portfolio metrics and returns, per-symbol Sharpe, exposure and trades on validation."""
     returns, sharpe, exposure, trades = {}, {}, [], 0
     for symbol, bars in sorted(bars_by_symbol.items()):
         window = (bars.index > train_end) & (bars.index <= valid_end)
@@ -111,7 +149,7 @@ def evaluate_signals(
         raise ValueError("no validation bars")
     portfolio = pd.DataFrame(returns).fillna(0.0).mean(axis=1)
     summary = metrics.summarize_returns(portfolio, execution.periods_per_year)
-    return summary, sharpe, float(np.mean(exposure)), trades
+    return Evaluation(summary, portfolio, sharpe, float(np.mean(exposure)), trades)
 
 
 def _grid(params: Mapping[str, Sequence[Any]]) -> list[dict[str, Any]]:
@@ -133,35 +171,52 @@ def run_tuning(
     costs: CostModel = DEFAULT_COSTS,
     progress: Callable[[str], None] = lambda message: None,
 ) -> dict[str, Any]:
-    """Fit and evaluate every candidate; return the full report (JSON-serialisable)."""
+    """Fit and evaluate every candidate; return the full report.
+
+    The report is JSON-serialisable except ``returns``: a DataFrame of the daily
+    portfolio returns on the validation period, one column per reference and trial
+    (``lab.tune`` writes it as Parquet next to the JSON).
+    """
     train_end, valid_end = _end_of_day(train_end), _end_of_day(valid_end)
     if not train_end < valid_end:
         raise ValueError("train_end must be before valid_end")
     bars_by_symbol = {s: b.loc[b.index <= valid_end] for s, b in bars_by_symbol.items()}
     execution = ExecutionConfig(costs=costs)
 
-    references = []
+    references, returns = [], {}
     for rule in (models.BuyAndHold(), models.SmaCrossover(50, 200)):
         signals = {s: rule.signal(b) for s, b in bars_by_symbol.items()}
-        portfolio, per_symbol, exposure, trades = evaluate_signals(
-            bars_by_symbol, signals, train_end, valid_end, execution
-        )
+        e = evaluate_signals(bars_by_symbol, signals, train_end, valid_end, execution)
         references.append(
             {
                 "name": rule.name,
-                "portfolio": portfolio,
-                "per_symbol_sharpe": per_symbol,
-                "mean_exposure": exposure,
-                "trades": trades,
+                "portfolio": e.portfolio,
+                "per_symbol_sharpe": e.per_symbol_sharpe,
+                "mean_exposure": e.mean_exposure,
+                "trades": e.trades,
             }
         )
+        returns[rule.name] = e.returns
 
     trials: list[Trial] = []
+    fits: list[dict[str, Any]] = []
     for family, params_grid in grid.items():
         for params, horizon in itertools.product(_grid(params_grid), horizons):
+            started = time.perf_counter()
             strategy = FACTORIES[family](**params, horizon=horizon)
             strategy.fit(bars_by_symbol, end=train_end)
             probabilities = {s: strategy.probability_up(b) for s, b in bars_by_symbol.items()}
+            seconds = time.perf_counter() - started
+            fits.append(
+                {
+                    "label": _fit_label(family, params, horizon),
+                    "family": family,
+                    "seconds": round(seconds, 1),
+                    **strategy.fit_info(),
+                    "model": strategy.describe(),
+                }
+            )
+            progress(f"fit {fits[-1]['label']}: {seconds:.0f} s")
             for entry, allow_short in itertools.product(entries, short_sides):
                 signals = {}
                 for symbol, p in probabilities.items():
@@ -169,21 +224,10 @@ def run_tuning(
                     if allow_short:
                         position = np.where(p <= 1 - entry, -1.0, position)
                     signals[symbol] = pd.Series(position, index=p.index)
-                portfolio, per_symbol, exposure, trades = evaluate_signals(
-                    bars_by_symbol, signals, train_end, valid_end, execution
-                )
-                trial = Trial(
-                    family,
-                    params,
-                    horizon,
-                    entry,
-                    allow_short,
-                    portfolio,
-                    per_symbol,
-                    exposure,
-                    trades,
-                )
+                e = evaluate_signals(bars_by_symbol, signals, train_end, valid_end, execution)
+                trial = Trial(family, params, horizon, entry, allow_short, e)
                 trials.append(trial)
+                returns[trial.label] = e.returns
                 progress(f"{trial.label}: Sharpe {trial.sharpe:.3f}")
 
     sharpes = [t.sharpe for t in trials if not math.isnan(t.sharpe)]
@@ -212,24 +256,12 @@ def run_tuning(
             if len(b)
         },
         "references": references,
-        "trials": [
-            {
-                "label": t.label,
-                "family": t.family,
-                "params": t.params,
-                "horizon": t.horizon,
-                "entry": t.entry,
-                "allow_short": t.allow_short,
-                "portfolio": t.portfolio,
-                "per_symbol_sharpe": t.per_symbol_sharpe,
-                "mean_exposure": t.mean_exposure,
-                "trades": t.trades,
-            }
-            for t in trials
-        ],
+        "fits": fits,
+        "trials": [t.record() for t in trials],
         "n_trials": len(trials),
         "trial_sharpe_std": float(np.std(sharpes, ddof=1)) if len(sharpes) > 1 else math.nan,
         "selected": selected,
+        "returns": pd.DataFrame(returns),
     }
 
 
@@ -249,6 +281,7 @@ __all__ = [
     "DEFAULT_GRID",
     "DEFAULT_HORIZONS",
     "DEFAULT_SHORT",
+    "Evaluation",
     "Trial",
     "code_fingerprint",
     "evaluate_signals",

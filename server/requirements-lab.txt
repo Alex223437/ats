@@ -1,4 +1,6 @@
 # Runtime dependencies of the experimental framework (server/lab).
+# lab.neural (CNN-LSTM) also needs TensorFlow, pinned in requirements.lock with the rest of
+# the Docker image (CI job "pinned"); without it the other model families still work.
 pandas>=2.2
 numpy>=1.26
 requests>=2.31

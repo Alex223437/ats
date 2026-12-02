@@ -11,7 +11,9 @@ depends on later bars (tested for every strategy).
   features are scale-free (``lab.features``), and a single instrument's ~2,500 daily
   bars are too few for a model of its own. The target is the sign of the open-to-open
   return over ``horizon`` bars from the next open (``lab.labels``); the classifier's
-  probability of a rise becomes a position through an entry threshold.
+  probability of a rise becomes a position through an entry threshold
+  (``ProbabilityStrategy``). The scikit-learn classifiers here see the feature vector of
+  the decision bar; the CNN-LSTM network in ``lab.neural`` sees a window of past bars.
 * Every random element has a fixed seed, so a fit is reproducible.
 """
 
@@ -83,12 +85,62 @@ class SmaCrossover(Strategy):
         return {**super().describe(), "fast": self.fast, "slow": self.slow}
 
 
-class ClassifierStrategy(Strategy):
-    """Position from a classifier's probability that the next-open return is positive.
+class ProbabilityStrategy(Strategy):
+    """Position from a learned probability that the return over ``horizon`` bars is positive.
 
     Long when the probability is at least ``entry``; with ``allow_short`` short when it
-    is at most ``1 - entry``; flat otherwise and wherever a feature is still undefined.
+    is at most ``1 - entry``; flat otherwise and wherever the probability is undefined
+    (a feature still in its warm-up). Subclasses implement ``fit`` and ``probability_up``.
     """
+
+    def __init__(
+        self,
+        name: str,
+        horizon: int = 1,
+        entry: float = 0.55,
+        allow_short: bool = False,
+        features: tuple[str, ...] = DEFAULT_FEATURES,
+    ):
+        if not 0.5 <= entry < 1:
+            raise ValueError("entry must be in [0.5, 1)")
+        if horizon < 1:
+            raise ValueError("horizon must be at least 1")
+        self.name = name
+        self.horizon, self.entry, self.allow_short = horizon, entry, allow_short
+        self.features = tuple(features)
+        self.trained_until_: pd.Timestamp | None = None
+        self.training_rows_: int = 0
+
+    @abstractmethod
+    def probability_up(self, bars: pd.DataFrame) -> pd.Series:
+        """Predicted probability of a positive return; NaN where it is undefined."""
+
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        probability = self.probability_up(bars)
+        position = np.where(probability >= self.entry, 1.0, 0.0)
+        if self.allow_short:
+            position = np.where(probability <= 1 - self.entry, -1.0, position)
+        return pd.Series(position, index=bars.index, name=self.name)  # NaN p -> 0
+
+    def fit_info(self) -> dict[str, Any]:
+        """What the last fit used (and, for networks, how training went)."""
+        return {"training_rows": self.training_rows_}
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            **super().describe(),
+            "horizon": self.horizon,
+            "entry": self.entry,
+            "allow_short": self.allow_short,
+            "features": list(self.features),
+            "feature_set": feature_set_fingerprint(self.features),
+            "trained_until": None if self.trained_until_ is None else str(self.trained_until_),
+            "training_rows": self.training_rows_,
+        }
+
+
+class ClassifierStrategy(ProbabilityStrategy):
+    """A scikit-learn classifier on the feature vector of the decision bar."""
 
     def __init__(
         self,
@@ -99,14 +151,9 @@ class ClassifierStrategy(Strategy):
         allow_short: bool = False,
         features: tuple[str, ...] = DEFAULT_FEATURES,
     ):
-        if not 0.5 <= entry < 1:
-            raise ValueError("entry must be in [0.5, 1)")
-        self.name, self.estimator = name, estimator
-        self.horizon, self.entry, self.allow_short = horizon, entry, allow_short
-        self.features = tuple(features)
+        super().__init__(name, horizon, entry, allow_short, features)
+        self.estimator = estimator
         self.model_ = None
-        self.trained_until_: pd.Timestamp | None = None
-        self.training_rows_: int = 0
 
     def fit(self, bars_by_symbol: Mapping[str, pd.DataFrame], end: pd.Timestamp | str) -> Strategy:
         parts = [
@@ -136,25 +183,8 @@ class ClassifierStrategy(Strategy):
             probability[complete] = self.model_.predict_proba(table.to_numpy()[complete])[:, 1]
         return pd.Series(probability, index=bars.index, name=f"{self.name}_p_up")
 
-    def signal(self, bars: pd.DataFrame) -> pd.Series:
-        probability = self.probability_up(bars)
-        position = np.where(probability >= self.entry, 1.0, 0.0)
-        if self.allow_short:
-            position = np.where(probability <= 1 - self.entry, -1.0, position)
-        return pd.Series(position, index=bars.index, name=self.name)  # NaN p -> 0
-
     def describe(self) -> dict[str, Any]:
-        return {
-            **super().describe(),
-            "estimator": repr(self.estimator),
-            "horizon": self.horizon,
-            "entry": self.entry,
-            "allow_short": self.allow_short,
-            "features": list(self.features),
-            "feature_set": feature_set_fingerprint(self.features),
-            "trained_until": None if self.trained_until_ is None else str(self.trained_until_),
-            "training_rows": self.training_rows_,
-        }
+        return {**super().describe(), "estimator": repr(self.estimator)}
 
 
 def logistic_regression(C: float = 0.1, **kwargs: Any) -> ClassifierStrategy:
@@ -198,6 +228,7 @@ def gradient_boosting(
 __all__ = [
     "BuyAndHold",
     "ClassifierStrategy",
+    "ProbabilityStrategy",
     "SmaCrossover",
     "Strategy",
     "gradient_boosting",

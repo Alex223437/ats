@@ -14,8 +14,10 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 - **Reprodukovatelnost.** Data se ukládají do lokální cache (Parquet) a každý
   experiment eviduje otisk dat (`frame_fingerprint`), parametry a verzi kódu.
 - **Testy jsou součástí každé změny.** CI (`.github/workflows/lab.yml`) spouští
-  `ruff` a `pytest` na Pythonu 3.10 (pandas 2.x) a 3.11 (pandas 3.x) a v samostatné
-  úloze porovnává simulaci s nezávislou referenční implementací (vectorbt).
+  `ruff` a `pytest` na Pythonu 3.10 (pandas 2.x) a 3.11 (pandas 3.x), v úloze
+  `pinned` všechny testy s přesnými verzemi Docker image (`requirements.lock`, včetně
+  TensorFlow pro síť CNN-LSTM) a v samostatné úloze porovnává simulaci s nezávislou
+  referenční implementací (vectorbt).
 
 ## Moduly
 
@@ -29,7 +31,8 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
 | `lab.tuning` | výběr hyperparametrů na validačním období (trénink do data řezu, hodnocení enginem s náklady), záznam všech pokusů; CLI `python -m lab.tune` | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
-| `lab.models` | strategie za jedním rozhraním: buy-and-hold, SMA crossover, logistická regrese, gradient boosting (CNN+LSTM následuje) | částečně |
+| `lab.models` | strategie za jedním rozhraním: buy-and-hold, SMA crossover, logistická regrese, gradient boosting | hotovo |
+| `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
 | `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
 | `lab.stats` | statistické testy a korekce na vícenásobné porovnávání | plán |
 
@@ -93,6 +96,10 @@ pytest
 # porovnání s referenční implementací (vectorbt, pandas 2.x)
 pip install -r requirements-reference.txt
 REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
+
+# přesné verze Docker image včetně TensorFlow (testy sítě CNN-LSTM)
+MSGPACK_PUREPYTHON=1 pip install -r requirements.lock pytest
+REQUIRE_TENSORFLOW=1 pytest
 ```
 
 ## Metriky (`lab.metrics`)
@@ -151,6 +158,41 @@ REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
   přesnosti znaménka ≈ 0,63) ověřuje, že se modely vzor naučí mimo trénovací vzorek
   (> 0,58), a že přepsání barů po datu řezu trénink nezmění.
 
+## Síť CNN-LSTM (`lab.neural`)
+
+- Úloha, data, štítky, datum řezu i vyhodnocení jsou stejné jako u modelů
+  v `lab.models`; liší se jen vstup. Místo vektoru příznaků rozhodovacího baru vidí
+  síť posledních `window` barů tabulky příznaků, může tedy využít jejich vývoj, ne jen
+  aktuální hodnoty.
+- Architektura: Conv1D (32 filtrů, jádro 3, ReLU) → MaxPooling1D(2) → LSTM → Dropout
+  (0,3) → Dense (sigmoid), binární křížová entropie, Adam (1e-3), dávka 256. Stejnou
+  rodinu architektury použila bakalářská práce (tři třídy, cenové hladiny jako vstupy,
+  jeden instrument, škálování na všech datech včetně validace); zde běží v metodice
+  `lab`.
+- Okno končící barem t obsahuje bary t − window + 1 … t a nese štítek baru t. Okna
+  nepřekračují hranici instrumentu, okna všech instrumentů se sdružují.
+- Early stopping: nejnovějších 15 % oken každého instrumentu tvoří zastavovací
+  množinu. Trénovací okna končí nejméně h barů před ní, štítky obou množin se tedy
+  časově nepřekrývají. Trénink končí, když se ztráta na zastavovací množině 5 epoch
+  nezlepší (nejvýše 50 epoch); ponechají se váhy nejlepší epochy. Zastavovací okna
+  váhy nikdy neaktualizují.
+- Standardizace: průměr a směrodatná odchylka každého příznaku z barů do posledního
+  trénovacího okna (ne ze zastavovací množiny ani pozdějších barů), ořez na ±5 σ, aby
+  jediný den krachu nesaturoval síť.
+- Trénovací okna se nematerializují: dávky se skládají z matice standardizovaných
+  řádků (paměť roste s počtem barů, ne s délkou okna).
+- Reprodukovatelnost: pevná semínka a deterministické operace TensorFlow – stejná data
+  dají stejné váhy (test). Pro každé ze tří semínek se trénuje jedna síť
+  a pravděpodobnosti se průměrují, což snižuje závislost výsledku na inicializaci.
+- Testy: kauzalita (pravděpodobnost v čase t nezávisí na pozdějších barech); přepsání
+  barů po datu řezu model nezmění; přepsání barů po posledním trénovacím štítku změní
+  jen zastavovací ztrátu (standardizace a průběh tréninku zůstanou); naučení
+  zasazeného vzoru (> 0,58); každý bar okna ovlivní výstup – tento test odhalil, že
+  MaxPooling s `padding="valid"` při lichém počtu výstupů konvoluce zahodí právě
+  rozhodovací bar, síť proto používá `padding="same"`.
+- TensorFlow se importuje až při stavbě sítě: `lab` a ostatní rodiny modelů ho
+  nepotřebují (test).
+
 ## Ladění hyperparametrů (`lab.tuning`, `python -m lab.tune`)
 
 - Každý kandidát se natrénuje na barech do `train_end` (trénovací množina nevidí nic
@@ -162,8 +204,9 @@ REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
 - Náklady experimentu: bez poplatků (Alpaca), skluz 5 bp na každý obchod, půjčovné
   za short 1 % ročně.
 - Mřížka: logistická regrese C ∈ {0,01; 0,1; 1}; gradient boosting hloubka ∈ {2, 3},
-  learning rate ∈ {0,03; 0,1}, počet stromů ∈ {100, 300}; horizont 1 a 5 dní; vstupní
-  práh 0,50 / 0,52 / 0,55; long-only a long-short – celkem 132 pokusů.
+  learning rate ∈ {0,03; 0,1}, počet stromů ∈ {100, 300}; CNN-LSTM okno ∈ {30, 60}
+  barů, jednotky LSTM ∈ {16, 32} (ostatní parametry pevné, viz výše); horizont 1 a 5
+  dní; vstupní práh 0,50 / 0,52 / 0,55; long-only a long-short – celkem 180 pokusů.
 - Ukládají se **všechny** pokusy: jejich počet a rozptyl Sharpeho poměrů vstupují do
   korekce na vícenásobné testování (Deflated Sharpe ratio). Na syntetickém trhu bez
   vzoru mají pokusy směrodatnou odchylku Sharpeho poměru kolem 0,5 – výběr nejlepšího
@@ -171,4 +214,10 @@ REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
 - Za každou rodinu modelů se vybere nejlepší pokus; před forward testem se přetrénuje
   na všech barech do data zmrazení.
 - Pravidla (buy-and-hold, SMA 50/200) se vyhodnotí na stejném období jako reference.
-- Zpráva (JSON) obsahuje otisky dat každého instrumentu a otisk zdrojového kódu `lab`.
+- Zpráva (JSON) obsahuje otisky dat každého instrumentu, otisk zdrojového kódu `lab`
+  a záznam každého tréninku: dobu, počet trénovacích řádků, konfiguraci modelu a u sítě
+  průběh ztráty po epochách pro každé semínko.
+- Denní výnosy portfolia všech pokusů a referencí na validačním období se ukládají
+  vedle zprávy (`<zpráva>.returns.parquet`, otisk ve zprávě) pro bootstrap a testy
+  data snooping (`lab.stats`). Test ověřuje, že metriky přepočtené z uložených výnosů
+  odpovídají zprávě.
