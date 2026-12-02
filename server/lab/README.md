@@ -28,7 +28,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.labels` | cílové veličiny sladěné s exekucí (výnos open→open od následujícího baru), trénovací množina jen z dat do data řezu | hotovo |
 | `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
-| `lab.models` | jednotné rozhraní pro klasické ML modely a neuronové sítě, škálování jen v rámci trénovacího okna | plán |
+| `lab.models` | strategie za jedním rozhraním: buy-and-hold, SMA crossover, logistická regrese, gradient boosting (CNN+LSTM následuje) | částečně |
 | `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
 | `lab.stats` | statistické testy a korekce na vícenásobné porovnávání | plán |
 
@@ -128,3 +128,24 @@ REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
   a exekuce sedí.
 - Trénovací množina se počítá jen z barů do data řezu: posledních h + 1 barů nemá
   štítek a vypadne, purge konce trénovacího okna tedy plyne přímo z konstrukce.
+
+## Strategie (`lab.models`)
+
+- Strategie převádí bary jednoho instrumentu na cílovou pozici pro každý bar
+  (1 long, 0 bez pozice, −1 short) z informací známých při close; engine ji vykoná na
+  open následujícího baru. Test u každé strategie ověřuje, že signál v čase t nezávisí
+  na pozdějších barech.
+- Pravidla (buy-and-hold jako benchmark, SMA crossover 50/200) mají pevné, publikované
+  parametry a nic se neučí.
+- Naučené strategie se trénují jednou na barech všech instrumentů do data řezu
+  (sdružené učení – příznaky jsou bezrozměrné a ~2 500 denních barů jednoho
+  instrumentu je pro samostatný model málo). Cílem je znaménko výnosu open → open od
+  následujícího otevření; pravděpodobnost růstu se převádí na pozici vstupním prahem
+  (výchozí 0,55, short volitelně pod 0,45).
+- Standardizace příznaků je součástí modelu a učí se jen na trénovacích datech.
+  Gradient boosting nepoužívá vnitřní early stopping: scikit-learn by vyčlenil
+  *náhodnou* validační podmnožinu a smíchal tak dny z celého trénovacího období.
+- Všechny náhodné prvky mají pevné semínko – trénink je reprodukovatelný (test).
+- Test na syntetickém trhu se zasazeným vzorem (AR(1), φ = 0,4, teoretické maximum
+  přesnosti znaménka ≈ 0,63) ověřuje, že se modely vzor naučí mimo trénovací vzorek
+  (> 0,58), a že přepsání barů po datu řezu trénink nezmění.

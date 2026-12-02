@@ -1,0 +1,195 @@
+"""Trading strategies – fixed rules and learned models behind one interface.
+
+A strategy turns the bars of one instrument into a target position for every bar
+(``1`` long, ``0`` flat, ``-1`` short), decided with the information available at that
+bar's close; ``lab.engine`` executes it at the next open. The signal at bar ``t`` never
+depends on later bars (tested for every strategy).
+
+* Rules have fixed, published parameters and need no fitting.
+* Learned strategies are fitted once on the bars of several instruments up to a cutoff
+  (``fit``) and then applied to any bars. Training is pooled across instruments: the
+  features are scale-free (``lab.features``), and a single instrument's ~2,500 daily
+  bars are too few for a model of its own. The target is the sign of the open-to-open
+  return over ``horizon`` bars from the next open (``lab.labels``); the classifier's
+  probability of a rise becomes a position through an entry threshold.
+* Every random element has a fixed seed, so a fit is reproducible.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from sklearn.base import clone
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+from .data import validate_bars
+from .features import DEFAULT_FEATURES, compute_features, feature_set_fingerprint
+from .labels import training_set
+
+
+class Strategy(ABC):
+    """Target position per bar for one instrument."""
+
+    name: str
+
+    def fit(self, bars_by_symbol: Mapping[str, pd.DataFrame], end: pd.Timestamp | str) -> Strategy:
+        """Learn from bars up to ``end`` (inclusive); rules have nothing to learn."""
+        return self
+
+    @abstractmethod
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        """Target position (-1, 0, 1) for every bar of ``bars``."""
+
+    def describe(self) -> dict[str, Any]:
+        """Name and parameters, for experiment records and model manifests."""
+        return {"name": self.name, "type": type(self).__name__}
+
+
+class BuyAndHold(Strategy):
+    """Always long: the benchmark every other strategy is compared with."""
+
+    name = "buy_and_hold"
+
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        validate_bars(bars)
+        return pd.Series(1.0, index=bars.index, name=self.name)
+
+
+class SmaCrossover(Strategy):
+    """Long while the fast simple moving average of the close is above the slow one."""
+
+    def __init__(self, fast: int = 50, slow: int = 200):
+        if not 0 < fast < slow:
+            raise ValueError("need 0 < fast < slow")
+        self.fast, self.slow = fast, slow
+        self.name = f"sma_{fast}_{slow}"
+
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        validate_bars(bars)
+        close = bars["close"]
+        fast = close.rolling(self.fast, min_periods=self.fast).mean()
+        slow = close.rolling(self.slow, min_periods=self.slow).mean()
+        # Until the slow average exists the comparison is False: flat.
+        return (fast > slow).astype("float64").rename(self.name)
+
+    def describe(self) -> dict[str, Any]:
+        return {**super().describe(), "fast": self.fast, "slow": self.slow}
+
+
+class ClassifierStrategy(Strategy):
+    """Position from a classifier's probability that the next-open return is positive.
+
+    Long when the probability is at least ``entry``; with ``allow_short`` short when it
+    is at most ``1 - entry``; flat otherwise and wherever a feature is still undefined.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        estimator: Any,
+        horizon: int = 1,
+        entry: float = 0.55,
+        allow_short: bool = False,
+        features: tuple[str, ...] = DEFAULT_FEATURES,
+    ):
+        if not 0.5 <= entry < 1:
+            raise ValueError("entry must be in [0.5, 1)")
+        self.name, self.estimator = name, estimator
+        self.horizon, self.entry, self.allow_short = horizon, entry, allow_short
+        self.features = tuple(features)
+        self.model_ = None
+        self.trained_until_: pd.Timestamp | None = None
+        self.training_rows_: int = 0
+
+    def fit(self, bars_by_symbol: Mapping[str, pd.DataFrame], end: pd.Timestamp | str) -> Strategy:
+        parts = [
+            training_set(bars, end=end, horizon=self.horizon, feature_names=self.features)
+            for _, bars in sorted(bars_by_symbol.items())
+        ]
+        parts = [(X, r) for X, _, r in parts if len(X)]
+        if not parts:
+            raise ValueError("not enough training data before the cutoff")
+        X = pd.concat([X for X, _ in parts], ignore_index=True)
+        rises = pd.concat([r for _, r in parts], ignore_index=True) > 0
+        if rises.nunique() < 2:
+            raise ValueError("not enough training data before the cutoff (one class only)")
+        self.model_ = clone(self.estimator).fit(X.to_numpy(), rises.astype(int).to_numpy())
+        self.trained_until_ = pd.Timestamp(end)
+        self.training_rows_ = len(X)
+        return self
+
+    def probability_up(self, bars: pd.DataFrame) -> pd.Series:
+        """Predicted probability of a positive return; NaN where a feature is missing."""
+        if self.model_ is None:
+            raise RuntimeError(f"{self.name} is not fitted")
+        table = compute_features(bars, self.features)
+        complete = table.notna().all(axis=1).to_numpy()
+        probability = np.full(len(table), np.nan)
+        if complete.any():
+            probability[complete] = self.model_.predict_proba(table.to_numpy()[complete])[:, 1]
+        return pd.Series(probability, index=bars.index, name=f"{self.name}_p_up")
+
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        probability = self.probability_up(bars)
+        position = np.where(probability >= self.entry, 1.0, 0.0)
+        if self.allow_short:
+            position = np.where(probability <= 1 - self.entry, -1.0, position)
+        return pd.Series(position, index=bars.index, name=self.name)  # NaN p -> 0
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            **super().describe(),
+            "estimator": repr(self.estimator),
+            "horizon": self.horizon,
+            "entry": self.entry,
+            "allow_short": self.allow_short,
+            "features": list(self.features),
+            "feature_set": feature_set_fingerprint(self.features),
+            "trained_until": None if self.trained_until_ is None else str(self.trained_until_),
+            "training_rows": self.training_rows_,
+        }
+
+
+def logistic_regression(**kwargs: Any) -> ClassifierStrategy:
+    """Regularised logistic regression on standardised features (scaler fitted in training)."""
+    estimator = Pipeline(
+        [
+            ("scale", StandardScaler()),
+            ("model", LogisticRegression(C=0.1, max_iter=2_000)),
+        ]
+    )
+    return ClassifierStrategy(kwargs.pop("name", "logreg"), estimator, **kwargs)
+
+
+def gradient_boosting(**kwargs: Any) -> ClassifierStrategy:
+    """Shallow gradient-boosted trees.
+
+    No internal early stopping: scikit-learn would hold out a *random* validation subset,
+    mixing days from the whole training period; the number of trees is fixed instead.
+    """
+    estimator = HistGradientBoostingClassifier(
+        max_depth=3,
+        learning_rate=0.05,
+        max_iter=200,
+        l2_regularization=1.0,
+        early_stopping=False,
+        random_state=0,
+    )
+    return ClassifierStrategy(kwargs.pop("name", "gboost"), estimator, **kwargs)
+
+
+__all__ = [
+    "BuyAndHold",
+    "ClassifierStrategy",
+    "SmaCrossover",
+    "Strategy",
+    "gradient_boosting",
+    "logistic_regression",
+]
