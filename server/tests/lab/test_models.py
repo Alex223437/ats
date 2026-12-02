@@ -11,28 +11,8 @@ from lab.engine import ExecutionConfig, run_backtest
 from lab.labels import forward_return
 
 
-def momentum_market(n: int, seed: int, phi: float = 0.4) -> pd.DataFrame:
-    """Daily bars whose log returns follow AR(1): yesterday's move predicts today's sign."""
-    rng = np.random.default_rng(seed)
-    moves = np.zeros(n)
-    noise = rng.normal(0, 0.01, n)
-    for t in range(1, n):
-        moves[t] = phi * moves[t - 1] + noise[t]
-    close = 100 * np.exp(np.cumsum(moves))
-    open_ = np.r_[close[0], close[:-1]] * np.exp(rng.normal(0, 0.0005, n))
-    high = np.maximum(open_, close) * 1.003
-    low = np.minimum(open_, close) * 0.997
-    index = pd.DatetimeIndex(
-        pd.date_range("2016-01-04 05:00", periods=n, freq="D", tz="UTC").tolist(), name="timestamp"
-    ).as_unit("ns")
-    volume = rng.integers(1_000, 5_000, n).astype(float)
-    return pd.DataFrame(
-        {"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=index
-    )
-
-
 @pytest.fixture(scope="module")
-def market():
+def market(momentum_market):
     return {f"S{i}": momentum_market(2_500, seed=i) for i in range(3)}
 
 
@@ -53,7 +33,7 @@ def test_buy_and_hold_is_always_long(market):
     assert models.BuyAndHold().signal(market["S0"]).eq(1.0).all()
 
 
-def test_sma_crossover_follows_the_trend():
+def test_sma_crossover_follows_the_trend(momentum_market):
     down_then_up = np.r_[np.linspace(200, 100, 300), np.linspace(100, 300, 300)]
     bars = momentum_market(600, seed=1)
     bars[["open", "high", "low", "close"]] = np.c_[
@@ -71,7 +51,7 @@ def test_sma_crossover_follows_the_trend():
 
 
 @pytest.mark.parametrize("factory", [models.logistic_regression, models.gradient_boosting])
-def test_classifier_learns_a_planted_pattern_out_of_sample(market, factory):
+def test_classifier_learns_a_planted_pattern_out_of_sample(market, factory, momentum_market):
     strategy = factory().fit(market, end=market["S0"].index[CUTOFF])
     # AR(1) with phi = 0.4: the best possible sign accuracy is about 0.63.
     assert out_of_sample_accuracy(strategy, momentum_market(2_500, seed=99)) > 0.58
@@ -87,7 +67,7 @@ def test_signal_at_a_bar_never_depends_on_later_bars(market, factory):
         pd.testing.assert_series_equal(strategy.signal(bars.iloc[:cut]), full.iloc[:cut])
 
 
-def test_fit_sees_no_bar_after_the_cutoff(market):
+def test_fit_sees_no_bar_after_the_cutoff(market, momentum_market):
     end = market["S0"].index[CUTOFF]
     rewritten = {s: b.copy() for s, b in market.items()}
     for bars in rewritten.values():

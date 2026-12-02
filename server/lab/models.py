@@ -157,28 +157,38 @@ class ClassifierStrategy(Strategy):
         }
 
 
-def logistic_regression(**kwargs: Any) -> ClassifierStrategy:
-    """Regularised logistic regression on standardised features (scaler fitted in training)."""
+def logistic_regression(C: float = 0.1, **kwargs: Any) -> ClassifierStrategy:
+    """Regularised logistic regression on standardised features (scaler fitted in training).
+
+    ``C`` is the inverse L2 regularisation strength; other keyword arguments go to
+    ``ClassifierStrategy`` (name, horizon, entry, allow_short, features).
+    """
     estimator = Pipeline(
         [
             ("scale", StandardScaler()),
-            ("model", LogisticRegression(C=0.1, max_iter=2_000)),
+            ("model", LogisticRegression(C=C, max_iter=2_000)),
         ]
     )
     return ClassifierStrategy(kwargs.pop("name", "logreg"), estimator, **kwargs)
 
 
-def gradient_boosting(**kwargs: Any) -> ClassifierStrategy:
+def gradient_boosting(
+    max_depth: int = 3,
+    learning_rate: float = 0.05,
+    max_iter: int = 200,
+    l2_regularization: float = 1.0,
+    **kwargs: Any,
+) -> ClassifierStrategy:
     """Shallow gradient-boosted trees.
 
     No internal early stopping: scikit-learn would hold out a *random* validation subset,
-    mixing days from the whole training period; the number of trees is fixed instead.
+    mixing days from the whole training period; the number of trees is a tuned parameter.
     """
     estimator = HistGradientBoostingClassifier(
-        max_depth=3,
-        learning_rate=0.05,
-        max_iter=200,
-        l2_regularization=1.0,
+        max_depth=max_depth,
+        learning_rate=learning_rate,
+        max_iter=max_iter,
+        l2_regularization=l2_regularization,
         early_stopping=False,
         random_state=0,
     )
