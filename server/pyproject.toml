@@ -16,6 +16,7 @@ include = [
     "main.py",
     "scheduler.py",
     "settings.py",
+    "services/email_service.py",
     "services/security.py",
     "utils/strategy_evaluator.py",
 ]
