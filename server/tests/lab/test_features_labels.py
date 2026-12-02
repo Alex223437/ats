@@ -138,3 +138,15 @@ def test_oracle_labels_executed_by_the_engine_only_win(make_bars):
     result = run_backtest(bars, oracle, ExecutionConfig(costs=free))
     assert len(result.trades) > 10
     assert (result.trades["pnl"] > 0).all()
+
+
+# --- universe ------------------------------------------------------------------------
+
+
+def test_universe_is_fixed_and_consistent():
+    from lab import universe
+
+    assert len(universe.UNIVERSE) == 20
+    assert len(set(universe.UNIVERSE)) == 20
+    assert universe.BENCHMARK in universe.UNIVERSE
+    assert len(universe.STOCKS) == 5 and len(universe.ETFS) == 15

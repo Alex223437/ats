@@ -26,6 +26,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.metrics` | výkonnostní a rizikové metriky z periodických výnosů (Sharpe, Sortino, MaxDD, Calmar, statistiky obchodů) | hotovo |
 | `lab.features` | příznaky modelů jen z minulosti (výnosy, volatilita, vzdálenost od klouzavých průměrů, RSI, MACD, Bollinger %B, ATR, gap, rozpětí, z-skóre objemu) | hotovo |
 | `lab.labels` | cílové veličiny sladěné s exekucí (výnos open→open od následujícího baru), trénovací množina jen z dat do data řezu | hotovo |
+| `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
 | `lab.models` | jednotné rozhraní pro klasické ML modely a neuronové sítě, škálování jen v rámci trénovacího okna | plán |
 | `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
