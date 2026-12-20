@@ -45,7 +45,8 @@ def _wilder(series: pd.Series, n: int) -> pd.Series:
     return series.ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
 
 
-def _rsi(close: pd.Series, n: int = 14) -> pd.Series:
+def rsi(close: pd.Series, n: int = 14) -> pd.Series:
+    """Wilder's RSI scaled to [0, 1] (shared by the feature and the RSI rule)."""
     delta = close.diff()
     gain = _wilder(delta.clip(lower=0), n)
     loss = _wilder(-delta.clip(upper=0), n)
@@ -93,7 +94,7 @@ FEATURES: dict[str, Callable[[pd.DataFrame], pd.Series]] = {
     **{f"ret_{k}": (lambda b, k=k: _log_return(b["close"], k)) for k in (1, 5, 10, 20, 60)},
     **{f"vol_{n}": (lambda b, n=n: _volatility(b["close"], n)) for n in (20, 60)},
     **{f"sma_dist_{n}": (lambda b, n=n: _sma_distance(b["close"], n)) for n in (10, 50, 200)},
-    "rsi_14": lambda b: _rsi(b["close"], 14),
+    "rsi_14": lambda b: rsi(b["close"], 14),
     "macd_hist": lambda b: _macd_histogram(b["close"]),
     "bb_pct_b": lambda b: _bollinger_pct_b(b["close"]),
     "atr_14": lambda b: _atr(b, 14),
@@ -140,4 +141,5 @@ __all__ = [
     "WARMUP_BARS",
     "compute_features",
     "feature_set_fingerprint",
+    "rsi",
 ]

@@ -8,6 +8,7 @@ import pytest
 
 from lab import models
 from lab.engine import ExecutionConfig, run_backtest
+from lab.features import rsi
 from lab.labels import forward_return
 
 
@@ -45,6 +46,59 @@ def test_sma_crossover_follows_the_trend(momentum_market):
     assert signal.iloc[-50:].eq(1).all()  # rising market
     with pytest.raises(ValueError):
         models.SmaCrossover(200, 50)
+
+
+def _with_closes(bars: pd.DataFrame, closes: np.ndarray) -> pd.DataFrame:
+    bars = bars.iloc[: len(closes)].copy()
+    bars[["open", "high", "low", "close"]] = np.c_[closes, closes * 1.01, closes * 0.99, closes]
+    return bars
+
+
+def test_time_series_momentum_follows_the_twelve_month_return(momentum_market):
+    up_then_down = np.r_[np.linspace(100, 200, 400), np.linspace(200, 100, 400)]
+    bars = _with_closes(momentum_market(800, seed=1), up_then_down)
+    signal = models.TimeSeriesMomentum(252).signal(bars)
+    assert signal.iloc[:252].eq(0).all()  # no 12-month history yet
+    assert signal.iloc[252:400].eq(1).all()  # rising market
+    assert signal.iloc[652:].eq(0).all()  # 252 bars into the fall: below a year ago
+    assert signal.name == "tsmom_252"
+    with pytest.raises(ValueError):
+        models.TimeSeriesMomentum(0)
+
+
+def test_rsi_reversion_holds_from_oversold_to_overbought(momentum_market):
+    path = np.r_[np.linspace(100, 70, 50), np.linspace(70, 100, 50), np.linspace(100, 70, 50)]
+    bars = _with_closes(momentum_market(150, seed=2), path)
+    signal = models.RsiReversion(14, 30, 70).signal(bars)
+    value = 100 * rsi(bars["close"], 14)
+    assert value.iloc[:14].isna().all() and signal.iloc[:14].eq(0).all()  # warm-up -> flat
+    assert signal.iloc[14:50].eq(1).all()  # oversold in the fall -> long
+    exit_bar = int(np.flatnonzero((value > 70).to_numpy())[0])
+    assert 50 < exit_bar < 100 and signal.iloc[50:exit_bar].eq(1).all()  # held while rising
+    assert signal.iloc[exit_bar:100].eq(0).all()  # overbought -> flat
+    assert signal.iloc[-10:].eq(1).all()  # oversold again
+    assert signal.name == "rsi_14_30_70"
+    with pytest.raises(ValueError):
+        models.RsiReversion(14, 70, 30)
+
+
+@pytest.mark.parametrize("rule", models.rules(), ids=lambda r: r.name)
+def test_rule_signal_at_a_bar_never_depends_on_later_bars(market, rule):
+    bars = market["S1"]
+    full = rule.signal(bars)
+    assert set(full.unique()) <= {0.0, 1.0}
+    for cut in (100, 300, 1_800):
+        pd.testing.assert_series_equal(rule.signal(bars.iloc[:cut]), full.iloc[:cut])
+
+
+def test_rules_are_listed_for_rebuilding():
+    assert [r.name for r in models.rules()] == [
+        "buy_and_hold",
+        "sma_50_200",
+        "tsmom_252",
+        "rsi_14_30_70",
+    ]
+    assert set(models.RULES) == {type(r).__name__ for r in models.rules()}
 
 
 # --- learned strategies ----------------------------------------------------------------

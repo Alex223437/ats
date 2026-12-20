@@ -31,9 +31,9 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
 | `lab.tuning` | výběr hyperparametrů na validačním období (trénink do data řezu, hodnocení enginem s náklady), záznam všech pokusů; CLI `python -m lab.tune` | hotovo |
 | `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
-| `lab.models` | strategie za jedním rozhraním: buy-and-hold, SMA crossover, logistická regrese, gradient boosting | hotovo |
+| `lab.models` | strategie za jedním rozhraním: buy-and-hold, pravidla technické analýzy (SMA crossover, time-series momentum, RSI), logistická regrese, gradient boosting | hotovo |
 | `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
-| `lab.registry` | evidence experimentů (data, parametry, verze modelů, výsledky) | plán |
+| `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
 | `lab.stats` | statistické testy a korekce na vícenásobné porovnávání | plán |
 
 ## Kanonický formát barů
@@ -143,8 +143,11 @@ REQUIRE_TENSORFLOW=1 pytest
   (1 long, 0 bez pozice, −1 short) z informací známých při close; engine ji vykoná na
   open následujícího baru. Test u každé strategie ověřuje, že signál v čase t nezávisí
   na pozdějších barech.
-- Pravidla (buy-and-hold jako benchmark, SMA crossover 50/200) mají pevné, publikované
-  parametry a nic se neučí.
+- Pravidla mají pevné, publikované parametry a nic se neučí (`models.rules()`):
+  buy-and-hold jako benchmark; sledování trendu – SMA crossover 50/200 a time-series
+  momentum (long, je-li close nad hodnotou před 252 bary; Moskowitz, Ooi a Pedersen,
+  2012); návrat k průměru – RSI(14) 30/70 (long od poklesu RSI pod 30 do růstu nad 70;
+  Wilder, 1978; stejné RSI jako příznak `rsi_14`). Všechna pravidla jsou long-only.
 - Naučené strategie se trénují jednou na barech všech instrumentů do data řezu
   (sdružené učení – příznaky jsou bezrozměrné a ~2 500 denních barů jednoho
   instrumentu je pro samostatný model málo). Cílem je znaménko výnosu open → open od
@@ -220,7 +223,7 @@ REQUIRE_TENSORFLOW=1 pytest
   bez korekce by byl optimistický.
 - Za každou rodinu modelů se vybere nejlepší pokus; před forward testem se přetrénuje
   na všech barech do data zmrazení.
-- Pravidla (buy-and-hold, SMA 50/200) se vyhodnotí na stejném období jako reference.
+- Pravidla (`models.rules()`) se vyhodnotí na stejném období jako reference.
 - Zpráva (JSON) obsahuje otisky dat každého instrumentu, otisk zdrojového kódu `lab`
   a záznam každého tréninku: dobu, počet trénovacích řádků, konfiguraci modelu a u sítě
   průběh ztráty po epochách pro každé semínko.
@@ -228,3 +231,25 @@ REQUIRE_TENSORFLOW=1 pytest
   vedle zprávy (`<zpráva>.returns.parquet`, otisk ve zprávě) pro bootstrap a testy
   data snooping (`lab.stats`). Test ověřuje, že metriky přepočtené z uložených výnosů
   odpovídají zprávě.
+
+## Zmrazení strategií (`lab.registry`, `python -m lab.freeze`)
+
+- Před forward testem se pravidla a nejlepší pokus každé rodiny ze zprávy ladění
+  přetrénují na všech barech od začátku dat do data zmrazení (poslední obchodní den
+  před forward obdobím) a uloží se: model (`model.joblib` u scikit-learn, jeden
+  `seed<k>.keras` na semínko u sítě; pravidla nemají soubory) a `manifest.json`.
+- Manifest: továrna a parametry strategie, datum řezu a počet trénovacích řádků, otisk
+  barů každého instrumentu, definice příznaků (verze, otisk sady), otisk kódu, který
+  počítá signály (`features.py`, `labels.py`, `models.py`, `neural.py`), verze knihoven,
+  výsledek na validaci, podle kterého byla strategie vybrána, a SHA-256 každého
+  souboru modelu; u sítě i standardizace a průběh tréninku.
+- `registry.json` uvádí všechny zmrazené strategie s hashi jejich manifestů. Commit
+  registru do samostatného repozitáře je vnější časové razítko: modely existovaly
+  dřív než data forward testu.
+- Načtení (`registry.load`) strategii odmítne, když soubor nesedí s hashem, když se
+  definice příznaků liší od zmrazených, nebo – bez výslovného povolení – když se liší
+  kód signálů nebo verze knihoven: zmrazený model musí dávat zmrazené signály. Zmrazení
+  se nikdy nepřepíše.
+- Testy: zmrazená a načtená strategie dává stejné signály (u modelů i stejné
+  pravděpodobnosti) jako natrénovaná; změněný soubor, jiné definice příznaků, jiný kód
+  signálů a jiné verze knihoven se odmítnou; CLI zmrazí výběr zprávy a ověří ho.
