@@ -54,6 +54,17 @@ services:
       - ${FORWARD_DIR:-/opt/ats-forward}:/forward
     mem_limit: 1536m
 
+  # Paper mirror (lab.mirror), started by deploy/mirror.sh from cron before the US open;
+  # never by "up". A pinned image (MIRROR_IMAGE) as well: the sizing and order rules do
+  # not change while the mirror runs. It loads no TensorFlow.
+  mirror:
+    image: ${MIRROR_IMAGE:-ats-mirror:unset}
+    profiles: ["mirror"]
+    env_file: .env
+    volumes:
+      - ${FORWARD_DIR:-/opt/ats-forward}:/forward
+    mem_limit: 768m
+
 volumes:
   pgdata:
   labcache:

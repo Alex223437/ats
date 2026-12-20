@@ -35,6 +35,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
 | `lab.forward` | forward test: denní pozice zmrazených strategií po zavření trhu, záznamy s řetězcem hashů, dopočet vynechaných dnů; CLI `python -m lab.forward run / verify` | hotovo |
+| `lab.mirror` | zrcadlo jedné zmrazené strategie na paper účtu Alpaca: jen long, celé kusy, příkazy na otevírací aukci, párování plnění s open, záznamy s řetězcem hashů; CLI `python -m lab.mirror run / verify / check` | hotovo |
 | `lab.stats` | statistické testy a korekce na vícenásobné porovnávání | plán |
 
 ## Kanonický formát barů
@@ -274,3 +275,42 @@ REQUIRE_TENSORFLOW=1 pytest
   řetězec, dopočet vynechaných dnů, odmítnutí dne bez dat, zákaz přepsání, změna
   i odstranění záznamu se odhalí; kalendář převádí časy burzy do UTC i v letním čase
   a u zkráceného dne.
+
+## Zrcadlo na paper účtu (`lab.mirror`, `python -m lab.mirror`)
+
+- Jedna zmrazená strategie (gboost) se každý obchodní den před otevřením obchoduje na
+  vlastním paper účtu Alpaca (ne na účtu platformy; klíče `MIRROR_ALPACA_API_KEY`,
+  `MIRROR_ALPACA_API_SECRET`). Adresa API je pevně paper: živé klíče se k ní nepřihlásí.
+- Podklad je záznam forward testu pro dnešní otevření (`for_open_of`). Jen long:
+  krátká pozice znamená bez pozice (Alpaca neumí jedním příkazem na otevření přejít
+  z long do short).
+- Velikost: equity k poslednímu zavření se dělí na stejné sloty podle počtu instrumentů,
+  cíl je `floor(slot × max(pozice, 0) / close)` celých kusů (cena z posledního baru
+  záznamu forward testu). Instrument se obchoduje, když cíl přechází z nuly nebo na
+  nulu, nebo když rozdíl přesáhne pásmo 2 % slotu.
+- Příkazy: market s `time_in_force=opg` (otevírací aukce), nejdřív prodeje. Klientské
+  ID `mirror-<den>-<symbol>`: opakovaný běh (druhý cron, pád uprostřed) existující
+  příkaz najde a nepošle ho podruhé. Odmítnutý příkaz se zapíše a ostatní jdou dál.
+- Záznam `mirror/<rok>/<den>.json` (v repozitáři ats-forward vedle `journal/`): equity
+  a hotovost k poslednímu zavření, držené kusy, cíle, odeslané příkazy, odkaz na záznam
+  forward testu (SHA-256) a plnění příkazů předchozího záznamu: průměrná cena a počet
+  kusů proti `open` surového denního baru (`slippage_bps`, kladný = náklad pro nákup
+  i prodej) a rozdíl držených kusů proti očekávaným (`held_mismatch`: split, ruční
+  obchod). Řetězec `prev_sha256` začíná u `registry.json`; `verify` kontroluje i to, že
+  se provedené záznamy forward testu nezměnily.
+- Den, kdy obchodovat nejde (chybí záznam pro toto otevření, záznam dopočtený až po
+  otevření, běh po 9:25 ET), se zapíše jako `skipped` s důvodem. Před prvním záznamem
+  forward testu se nezapisuje nic.
+- Účet musí patřit jen zrcadlu: první běh vyžaduje prázdný účet, jinak se odmítnou
+  pozice mimo univerzum, krátké pozice a otevřené příkazy, které zrcadlo neposlalo.
+- Co paper účet měří: Alpaca v paper tradingu plní příkaz na otevření jako market
+  příkaz za kotaci při otevření (nákup za ask, prodej za bid), s náhodnými částečnými
+  plněními, bez dopadu na trh, poplatků a dividend. Zrcadlo tedy měří provedení
+  strategie přes brokera (jen long, celé kusy, hotovost, odmítnuté a částečné příkazy,
+  spread při otevření), ne cenu skutečných aukčních plnění; chybějící dividendy jsou
+  proti forward testu (data upravená o dividendy) systematický rozdíl.
+- `check` ověří účet a záznamy bez obchodování. Testy: plán (jen long, celé kusy,
+  pásmo, prodeje první), první den, opakovaný a spadlý běh, párování plnění včetně
+  částečného, ruční obchod, vynechané dny, odmítnutí cizího stavu účtu, odmítnutý
+  příkaz, suchý běh, změna záznamu nebo provedeného záznamu forward testu, mapování
+  API Alpaca (opakování po 503, obsazené klientské ID, krátké pozice).

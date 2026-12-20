@@ -24,8 +24,14 @@ FORWARD_DIR="${FORWARD_DIR:-/opt/ats-forward}"
 [ -n "$FORWARD_REGISTRY" ] || { echo "set FORWARD_REGISTRY in deploy/.env"; exit 1; }
 IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$FORWARD_IMAGE")"
 
+# One run at a time with mirror.sh: both commit to the same clone.
+exec 9>/run/lock/ats-forward.lock
+flock -w 900 9 || { echo "another forward or mirror run is still going"; exit 1; }
+
 export GIT_SSH_COMMAND="ssh -i /root/.ssh/ats_forward_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github"
-git -C "$FORWARD_DIR" pull -q --ff-only
+# A failed pull (GitHub down, a diverged clone) must not stop the run: the records
+# are written locally and pushed by a later run.
+git -C "$FORWARD_DIR" pull -q --ff-only || echo "    pull failed, going on with the local clone"
 
 echo "==> $(date -u +%FT%TZ) forward run ($FORWARD_IMAGE, $FORWARD_REGISTRY)"
 status=0
@@ -44,6 +50,9 @@ if git -C "$FORWARD_DIR" diff --cached --quiet; then
 else
     git -C "$FORWARD_DIR" -c user.name="ATS forward (server)" -c user.email=alex223437@gmail.com \
         commit -q -m "Journal $(date -u +%F)"
+fi
+# Pushes commits an earlier failed push left behind as well.
+if [ "$(git -C "$FORWARD_DIR" rev-list --count origin/main..HEAD)" -gt 0 ]; then
     git -C "$FORWARD_DIR" push -q origin main
     echo "    pushed $(git -C "$FORWARD_DIR" log --oneline -1)"
 fi
