@@ -4,3 +4,5 @@
 pandas<3
 vectorbt>=0.26
 plotly<6
+# Reality Check and SPA of lab.stats (tests/lab/test_stats_reference.py).
+arch>=9,<10
