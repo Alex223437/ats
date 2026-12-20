@@ -30,7 +30,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.labels` | cílové veličiny sladěné s exekucí (výnos open→open od následujícího baru), trénovací množina jen z dat do data řezu | hotovo |
 | `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
 | `lab.tuning` | výběr hyperparametrů na validačním období (trénink do data řezu, hodnocení enginem s náklady), záznam všech pokusů; CLI `python -m lab.tune` | hotovo |
-| `lab.splitting` | chronologické dělení dat, purged walk-forward s embargem | plán |
+| `lab.walkforward` | walk-forward: každoroční přetrénování všech kandidátů, out-of-sample signály, výběr podle minulých let; CLI `python -m lab.walkforward` | hotovo |
 | `lab.models` | strategie za jedním rozhraním: buy-and-hold, pravidla technické analýzy (SMA crossover, time-series momentum, RSI), logistická regrese, gradient boosting | hotovo |
 | `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
@@ -321,10 +321,11 @@ REQUIRE_TENSORFLOW=1 pytest
 python -m lab.stats --report tuning/tuning-2026-12-20.json   # -> tuning-2026-12-20.stats.json
 ```
 
-- Vstup: zpráva ladění a její denní výnosy (`<zpráva>.returns.parquet`, otisk se
-  ověří). S benchmarkem (výchozí `buy_and_hold`: rovnoměrně vážené portfolio univerza)
-  se srovnávají pravidla a vybraný model každé rodiny, na validačním období, na kterém
-  se vybíralo. Nadvýnos je denní rozdíl výnosů strategie a benchmarku.
+- Vstup: zpráva ladění nebo walk-forward a její denní výnosy (`<zpráva>.returns.parquet`,
+  otisk se ověří). S benchmarkem (výchozí `buy_and_hold`: rovnoměrně vážené portfolio
+  univerza) se srovnávají pravidla a vybraný model každé rodiny – u ladění na validačním
+  období, na kterém se vybíralo, u walk-forward jen na hodnoticím období zprávy
+  (`evaluation`). Nadvýnos je denní rozdíl výnosů strategie a benchmarku.
 - Bootstrap: stacionární (Politis & Romano 1994), střední délka bloku je medián odhadu
   Politise & Whitea (2004, s opravou Pattona, Politise & Whitea 2009) přes nadvýnosy
   srovnávaných strategií. Všechny testy používají tytéž převzorkované dny (10 000
@@ -362,3 +363,44 @@ python -m lab.stats --report tuning/tuning-2026-12-20.json   # -> tuning-2026-12
   slabých modelech, pokus bez obchodu, celé vyhodnocení a CLI. Referenční test: rozptyl
   průměru, délka bloku a p-hodnoty Reality Check i SPA se na stejných bootstrapových
   vzorcích shodují s knihovnou arch (`tests/lab/test_stats_reference.py`).
+
+## Walk-forward (`lab.walkforward`, `python -m lab.walkforward`)
+
+```bash
+python -m lab.walkforward --end 2026-12-18 --verbose   # -> .lab_cache/walkforward/walkforward-<datum>.json
+python -m lab.stats --report .lab_cache/walkforward/walkforward-<datum>.json
+```
+
+- Foldy jsou kalendářní roky od `--first-year` (výchozí 2018) do roku `--end`. Ve foldu Y
+  se každý kandidát mřížky ladění (rodina, parametry, horizont) natrénuje na barech do
+  konce roku Y−1 – rozšiřující se okno od začátku dat, `training_set` vynechá řádky,
+  jejichž štítek sahá za řez (purge horizontu štítku) – a pravděpodobnosti rozhodovacích
+  barů roku Y spočítá z barů do konce roku Y. Trénink vždy předchází testovanému roku,
+  embargo proto není potřeba: to chrání křížovou validaci, kde trénovací data mohou
+  následovat po testovacích.
+- Pravděpodobnosti foldů se slepí a každý pokus (práh vstupu, short) se vyhodnotí jednou
+  přes celé out-of-sample období v `lab.engine` se stejnými náklady jako ladění; změna
+  pozice na hranici foldu platí náklady jako každá jiná.
+- Výběr: na začátku každého roku od `first_year + min_history` (výchozí 2020) se v každé
+  rodině vybere pokus s nejvyšším Sharpeho poměrem out-of-sample výnosů všech předchozích
+  let a obchodují se jeho signály toho roku. Je to výběr z ladění (nejlepší Sharpe na
+  validaci, pak přetrénování) opakovaný každý rok jen s minulými daty; výsledkem je
+  jedna strategie na rodinu (`<rodina> walk-forward`). Pokus, který neobchodoval (bez
+  Sharpeho poměru), vybrat nelze; ze stejných vyhrává první v pořadí mřížky.
+- Hodnoticí období začíná prvním vybraným rokem; zpráva ho uvádí (`evaluation`)
+  a `lab.stats` testuje jen na něm. U modelů vybraných walk-forward je Deflated Sharpe
+  ratio konzervativní mez: výběr proběhl na minulých datech, ne na hodnoceném období.
+- Mezipaměť fitů (`--fit-cache`, výchozí `.lab_cache/walkforward/fits`): out-of-sample
+  pravděpodobnosti každého dokončeného fitu, klíčem je otisk kódu, kandidát, fold
+  a otisky dat, která fit viděl. Přerušený běh pokračuje, kde skončil, a běh s více
+  rodinami použije společné fity.
+- Zpráva: foldy, všechny fity (doba, řádky, řez), volby po letech se Sharpeho poměrem
+  historie, metriky na hodnoticím období i na celém out-of-sample období, Sharpe a výnos
+  po letech; denní výnosy referencí a pokusů (celé out-of-sample období) a výběrů (od
+  prvního vybraného roku) v Parquet vedle JSON. Zpráva se nikdy nepřepíše.
+- Testy: kalendářní foldy, každý kandidát se přetrénuje každý rok na rostoucím okně,
+  slepené pravděpodobnosti jsou ty z fitu před daným rokem, změna cen od daného dne
+  nezmění nic před ním (ani volby), volba je nejlepší Sharpe dřívějších let, pokus bez
+  obchodu se nevybere, výběr obchoduje zvolený pokus jen v jeho roce, zasazené
+  momentum se najde i out-of-sample, `lab.stats` na zprávě, mezipaměť (druhý běh bez
+  jediného fitu dá totéž) a CLI.
