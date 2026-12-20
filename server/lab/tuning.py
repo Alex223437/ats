@@ -161,6 +161,22 @@ def evaluate_signals(
     return Evaluation(summary, portfolio, sharpe, float(np.mean(exposure)), trades)
 
 
+def trial_signals(
+    probabilities: Mapping[str, pd.Series], entry: float, allow_short: bool
+) -> dict[str, pd.Series]:
+    """Positions of one trial: long at ``p >= entry``, short at ``p <= 1 - entry`` if allowed.
+
+    A missing probability (warm-up) means no position.
+    """
+    signals = {}
+    for symbol, p in probabilities.items():
+        position = np.where(p >= entry, 1.0, 0.0)
+        if allow_short:
+            position = np.where(p <= 1 - entry, -1.0, position)
+        signals[symbol] = pd.Series(position, index=p.index)
+    return signals
+
+
 def fit_candidate(
     family: str,
     params: Mapping[str, Any],
@@ -248,12 +264,7 @@ def run_tuning(
             fits.append(record)
             progress(f"fit {record['label']}: {record['seconds']:.0f} s")
             for entry, allow_short in itertools.product(entries, short_sides):
-                signals = {}
-                for symbol, p in probabilities.items():
-                    position = np.where(p >= entry, 1.0, 0.0)
-                    if allow_short:
-                        position = np.where(p <= 1 - entry, -1.0, position)
-                    signals[symbol] = pd.Series(position, index=p.index)
+                signals = trial_signals(probabilities, entry, allow_short)
                 e = evaluate_signals(bars_by_symbol, signals, train_end, valid_end, execution)
                 trial = Trial(family, params, horizon, entry, allow_short, e)
                 trials.append(trial)
@@ -320,4 +331,5 @@ __all__ = [
     "evaluate_signals",
     "fit_candidate",
     "run_tuning",
+    "trial_signals",
 ]

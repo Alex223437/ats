@@ -346,8 +346,17 @@ def evaluate(
     block: float | None = None,
     progress: Callable[[str], None] = lambda message: None,
 ) -> dict[str, Any]:
-    """All tests for the rules and the selected models of a tuning report."""
+    """All tests for the rules and the selected models of a tuning or walk-forward report.
+
+    A report with an ``evaluation`` span (walk-forward) is tested on that span only.
+    """
     periods = int(report["execution"]["periods_per_year"])
+    span = report.get("evaluation")
+    if span:
+        first, last = pd.Timestamp(span["first"]), pd.Timestamp(span["last"])
+        returns = returns.loc[(returns.index >= first) & (returns.index <= last)]
+        if len(returns) != span.get("days", len(returns)):
+            raise StatsError("the returns do not cover the evaluation span of the report")
     root = math.sqrt(periods)
     references = [ref["name"] for ref in report["references"]]
     families: dict[str, list[str]] = {}
@@ -355,7 +364,7 @@ def evaluate(
         families.setdefault(trial["family"], []).append(trial["label"])
     selected = dict(report["selected"])
     labels = [label for members in families.values() for label in members]
-    missing = sorted({benchmark, *references, *labels} - set(returns.columns))
+    missing = sorted({benchmark, *references, *labels, *selected.values()} - set(returns.columns))
     if missing:
         raise StatsError(f"returns without columns {missing[:5]}")
     if returns.isna().any().any():
@@ -515,6 +524,7 @@ def evaluate(
     return _clean(
         {
             "format": FORMAT,
+            "selection": report.get("selection", {}).get("kind", "validation"),
             "benchmark": {
                 "name": benchmark,
                 "sharpe": observed[-1] * root,
@@ -569,6 +579,13 @@ def summary(result: Mapping[str, Any]) -> str:
         f"stationary bootstrap: block {boot['block_length']}, {boot['reps']} samples",
         f"benchmark {bench['name']}: Sharpe {_fmt(bench['sharpe'])} "
         f"{_ci(bench['sharpe_interval'])}, PSR {_fmt(bench['psr'])}",
+    ]
+    if result.get("selection") == "walk-forward":
+        lines.append(
+            "models selected walk-forward (out of sample): their deflated Sharpe ratio is a"
+            " conservative bound"
+        )
+    lines += [
         "",
         "Sharpe ratio against the benchmark (p one-sided, Holm over the strategies)",
         f"{'strategy':<14}{'Sharpe':>8}{'95% CI':>16}{'PSR':>6}"
