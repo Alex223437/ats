@@ -1,41 +1,53 @@
+import { Plus } from 'lucide-react';
+import Card from '@/components/ui/Card';
+import StatusDot from '@/components/ui/StatusDot';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import './AsideLayout.scss';
-import AsideLayout from './AsideLayout';
-import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 
-const StrategySidebar = ({
-  strategies = [],
-  onSelect,
-  onCreate,
-  selectedStrategy,
-  loading
-}) => {
-  return (
-    <AsideLayout title="Strategies">
-      {loading ? (
-        <div className="loader-wrapper">
-          <LoaderSpinner />
-          <p style={{ marginTop: '10px', color: '#94a3b8' }}>Loading your strategies...</p>
-        </div>
-      ) : (
-        <>
-          <ul className="aside__list">
-            {strategies.map((strategy) => (
-              <li
-                key={strategy.id}
+/** All strategies with their state; the selected one opens in the editor. */
+const StrategySidebar = ({ strategies = [], onSelect, onCreate, selectedStrategy, loading }) => (
+  <Card
+    className="watchlist strategy-list"
+    title="Your strategies"
+    actions={
+      <button type="button" className="btn btn--secondary btn--sm" onClick={onCreate}>
+        <Plus aria-hidden="true" />
+        New
+      </button>
+    }
+  >
+    {loading ? (
+      <SkeletonBlock rows={3} />
+    ) : strategies.length === 0 ? (
+      <p className="watchlist__empty">No strategies yet. The editor is ready for your first one.</p>
+    ) : (
+      <ul className="watchlist__list">
+        {strategies.map((strategy) => {
+          const selected = selectedStrategy?.id === strategy.id;
+          return (
+            <li key={strategy.id} className={`watchlist__row${selected ? ' is-selected' : ''}`}>
+              <button
+                type="button"
+                className="strategy-list__item"
                 onClick={() => onSelect(strategy)}
-                className={`aside__list-item ${selectedStrategy?.id === strategy.id ? 'active' : ''}`}
+                aria-pressed={selected}
               >
-                {strategy.title}
-              </li>
-            ))}
-          </ul>
-          <button onClick={onCreate} className="aside__btn">
-            + Add New
-          </button>
-        </>
-      )}
-    </AsideLayout>
-  );
-};
+                <span className="strategy-list__title">{strategy.title || 'Untitled'}</span>
+                <span className="strategy-list__meta">
+                  <StatusDot tone={strategy.is_enabled ? 'positive' : 'neutral'}>
+                    {strategy.is_enabled ? 'Running' : 'Stopped'}
+                  </StatusDot>
+                  {strategy.tickers?.length > 0 && (
+                    <span className="mono muted">{strategy.tickers.join(' ')}</span>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </Card>
+);
 
 export default StrategySidebar;

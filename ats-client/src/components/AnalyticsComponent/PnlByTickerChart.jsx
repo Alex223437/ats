@@ -1,84 +1,58 @@
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from "recharts";
-import LoaderSpinner from "@/components/LoadingComponents/LoaderSpinner";
-import ArrowIcon from "@/assets/svg/arrow1.svg?react";
-import "./PnlByTickerChart.scss";
+import { useState } from 'react';
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import Segmented from '@/components/ui/Segmented';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import ArrowIcon from '@/assets/svg/arrow1.svg?react';
+import { percent, tone } from '@/utils/format';
 
-const COLORS = {
-  positive: "#7c3aed", 
-  negative: "#f87171", 
-};
-
-export default function PnLByTickerChart({ data = [], loading = false }) {
-  const hasData = Array.isArray(data) && data.length > 0;
+/** Result per ticker or per strategy as a ranked list with thin bars. */
+export default function PnLByTickerChart({ data = [], byStrategy = [], loading = false }) {
+  const [view, setView] = useState('ticker');
+  const rows = (view === 'ticker'
+    ? (data || []).map((d) => ({ key: d.symbol, name: d.symbol, pnl: d.pnl, mono: true }))
+    : (byStrategy || []).map((d) => ({ key: d.strategy_id, name: d.title, pnl: d.pnl }))
+  ).sort((a, b) => b.pnl - a.pnl);
+  const max = Math.max(...rows.map((r) => Math.abs(r.pnl)), 0) || 1;
 
   return (
-    <div className="chart-card">
-      <h3 className="chart-card__title">PnL by Ticker</h3>
-
+    <Card
+      title="Result by"
+      actions={
+        <Segmented
+          size="sm"
+          label="Group by"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'ticker', label: 'Ticker' },
+            { value: 'strategy', label: 'Strategy' },
+          ]}
+        />
+      }
+    >
       {loading ? (
-        <div className="loader-wrapper">
-          <LoaderSpinner />
-          <p style={{ marginTop: "10px", color: "#94a3b8" }}>
-            Loading PnL data...
-          </p>
-        </div>
-      ) : !hasData ? (
-        <div className="empty-chart">
-          <p>No PnL data available for selected filters.</p>
-          <ArrowIcon className="empty-icon" />
-        </div>
+        <SkeletonBlock rows={5} />
+      ) : rows.length === 0 ? (
+        <EmptyState doodle={ArrowIcon} title="Nothing to rank yet" compact>
+          Results per {view} appear after the first closed trades.
+        </EmptyState>
       ) : (
-        <ResponsiveContainer width="100%" height={200}>
-          <BarChart
-            data={data}
-            layout="vertical"
-            margin={{ top: 0, right: 20, bottom: 0, left: 20 }}
-          >
-            <XAxis
-              type="number"
-              tick={{ fill: "#e0e7ff", fontSize: 12 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <YAxis
-              dataKey="symbol"
-              type="category"
-              tick={{ fill: "#e0e7ff", fontSize: 14 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "#1e1b4b",
-                border: "1px solid #7c3aed",
-                borderRadius: "8px",
-                color: "#e0e7ff",
-                boxShadow: "0 0 10px rgba(124, 58, 237, 0.4)",
-                fontSize: "14px",
-              }}
-              cursor={false}
-              itemStyle={{ color: "#e0e7ff" }}
-              labelStyle={{ color: "#c4b5fd", fontWeight: "bold" }}
-            />
-            <Bar dataKey="pnl" radius={[8, 8, 8, 8]}>
-              {data.map((entry, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={entry.pnl >= 0 ? COLORS.positive : COLORS.negative}
+        <ol className="ranking">
+          {rows.map((row) => (
+            <li key={row.key} className="ranking__row">
+              <span className={row.mono ? 'ticker' : 'ranking__name'}>{row.name}</span>
+              <span className={`ranking__value num ${tone(row.pnl)}`}>{percent(row.pnl, { signed: true })}</span>
+              <span className="ranking__track" aria-hidden="true">
+                <span
+                  className={`ranking__bar ${row.pnl >= 0 ? 'is-up' : 'is-down'}`}
+                  style={{ width: `${(Math.abs(row.pnl) / max) * 100}%` }}
                 />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+              </span>
+            </li>
+          ))}
+        </ol>
       )}
-    </div>
+    </Card>
   );
 }

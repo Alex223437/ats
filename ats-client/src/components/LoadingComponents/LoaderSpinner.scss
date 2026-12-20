@@ -1,0 +1,28 @@
+.spinner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+
+  &__ring {
+    display: block;
+    border: 2px solid var(--line-strong);
+    border-top-color: var(--text-2);
+    border-radius: 50%;
+    animation: spinner-turn 0.9s linear infinite;
+  }
+}
+
+.loader-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

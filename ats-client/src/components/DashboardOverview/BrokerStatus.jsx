@@ -1,24 +1,27 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import OverviewCard from "./OverviewCard";
-import SkeletonBlock from "@/components/LoadingComponents/SkeletonBlock/SkeletonBlock";
-import CrossIcon from "@/assets/svg/cross.svg?react";
-import { disconnectBroker } from "@/services/userService";
-import ConfirmModal from "@/components/ModalComponent/ConfirmModal"; // ⬅️ не забудь путь
-import "./DashboardOverview.scss";
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import StatusDot from '@/components/ui/StatusDot';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import ConfirmModal from '@/components/ModalComponent/ConfirmModal';
+import CrossIcon from '@/assets/svg/cross.svg?react';
+import { disconnectBroker } from '@/services/userService';
+import { money, signedMoney, tone, label } from '@/utils/format';
+
+const TITLE = 'Broker account';
 
 const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
   const [disconnecting, setDisconnecting] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const navigate = useNavigate();
 
   const handleDisconnect = async () => {
     setDisconnecting(true);
     try {
       await disconnectBroker();
       setBrokerInfo(null);
-    } catch (e) {
-      console.error("Failed to disconnect broker");
+    } catch {
+      console.error('Failed to disconnect broker');
     } finally {
       setDisconnecting(false);
       setShowModal(false);
@@ -27,69 +30,73 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
 
   if (loading) {
     return (
-      <OverviewCard title="Broker Connection">
+      <Card title={TITLE}>
         <SkeletonBlock rows={6} />
-      </OverviewCard>
+      </Card>
     );
   }
 
   if (!broker || !broker.account_status) {
     return (
-      <OverviewCard title="Broker Connection">
-        <div className="empty-orders empty-strategies">
-          <CrossIcon className="empty-svg empty-svg-fill" />
-          <div className="empty-block">
-            <p className="empty-text">Broker is not connected</p>
-            <p className="empty-subtext">To see trading data, please connect your broker</p>
-            <button className="empty-btn" onClick={() => navigate("/settings")}>
-              Go to Settings
-            </button>
-          </div>
-        </div>
-      </OverviewCard>
+      <Card title={TITLE}>
+        <EmptyState
+          doodle={CrossIcon}
+          title="No broker connected"
+          compact
+          action={
+            <Link to="/settings" className="btn btn--secondary btn--sm">
+              Connect Alpaca
+            </Link>
+          }
+        >
+          Connect your Alpaca paper account in settings to trade and see your balance here.
+        </EmptyState>
+      </Card>
     );
   }
 
-  const format = (val) =>
-    typeof val === "number" || !isNaN(parseFloat(val))
-      ? `$${parseFloat(val).toFixed(2)}`
-      : "—";
+  const rows = [
+    ['Cash', money(broker.cash)],
+    ['Buying power', money(broker.buying_power)],
+    ["Today's profit", signedMoney(broker.today_pnl), tone(broker.today_pnl)],
+    ['Total profit', signedMoney(broker.total_pnl), tone(broker.total_pnl)],
+  ];
 
   return (
     <>
-      <OverviewCard title="Broker Connection">
-        <table className="table">
-          <tbody>
-            <tr><td>Status:</td><td>Connected</td></tr>
-            <tr><td>Account:</td><td><strong>{broker.account_status}</strong></td></tr>
-            <tr><td>Cash:</td><td>{format(broker.cash)}</td></tr>
-            <tr><td>Portfolio:</td><td>{format(broker.portfolio_value)}</td></tr>
-            <tr><td>Buying Power:</td><td>{format(broker.buying_power)}</td></tr>
-            <tr>
-              <td>Today PnL:</td>
-              <td style={{ color: broker.today_pnl > 0 ? "#22c55e" : "#ef4444" }}>
-                {broker.today_pnl != null ? `${broker.today_pnl > 0 ? "+" : ""}${format(broker.today_pnl)}` : "—"}
-              </td>
-            </tr>
-            <tr>
-              <td>Total PnL:</td>
-              <td style={{ color: broker.total_pnl > 0 ? "#22c55e" : "#ef4444" }}>
-                {broker.total_pnl != null ? `${broker.total_pnl > 0 ? "+" : ""}${format(broker.total_pnl)}` : "—"}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <button onClick={() => setShowModal(true)} disabled={disconnecting}>
-          {disconnecting ? "Disconnecting..." : "Disconnect"}
-        </button>
-      </OverviewCard>
+      <Card
+        className="broker"
+        title={TITLE}
+        actions={
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => setShowModal(true)}
+            disabled={disconnecting}
+          >
+            Disconnect
+          </button>
+        }
+      >
+        <StatusDot tone="positive">Alpaca · {label(broker.account_status)}</StatusDot>
+        <p className="broker__label">Portfolio value</p>
+        <p className="broker__value num">{money(broker.portfolio_value)}</p>
+        <dl className="broker__rows">
+          {rows.map(([name, value, valueTone]) => (
+            <div key={name} className="broker__row">
+              <dt>{name}</dt>
+              <dd className={`num ${valueTone || ''}`}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
 
       <ConfirmModal
         isOpen={showModal}
-        title="Disconnect Broker"
-        message="Are you sure you want to disconnect your broker?"
-        confirmText="Yes, Disconnect"
-        cancelText="Cancel"
+        title="Disconnect Alpaca?"
+        message="Strategies stop placing orders until you connect the account again. Your positions at Alpaca stay as they are."
+        confirmText="Disconnect"
+        busyText="Disconnecting…"
         onConfirm={handleDisconnect}
         onCancel={() => setShowModal(false)}
         loading={disconnecting}

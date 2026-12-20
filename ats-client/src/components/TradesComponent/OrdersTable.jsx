@@ -1,60 +1,85 @@
-import OverviewCard from '../DashboardOverview/OverviewCard';
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import SignalMark from '@/components/ui/SignalMark';
+import StatusDot from '@/components/ui/StatusDot';
 import SkeletonBlock from '../LoadingComponents/SkeletonBlock/SkeletonBlock';
 import SunIcon from '@/assets/svg/sun.svg?react';
+import { dateTime, label, money, number } from '@/utils/format';
 
-const OrdersTable = ({ orders, loading, onCancel }) => {
-  const hasOrders = orders && orders.length > 0;
+// Alpaca order states that can still be canceled.
+const OPEN = new Set([
+  'new',
+  'accepted',
+  'pending_new',
+  'partially_filled',
+  'held',
+  'accepted_for_bidding',
+  'pending_replace',
+  'calculated',
+]);
 
-  return (
-    <OverviewCard title="Orders">
-      {loading ? (
-        <SkeletonBlock />
-      ) : hasOrders ? (
+const statusTone = (status) => {
+  if (status === 'filled') return 'positive';
+  if (status === 'rejected') return 'negative';
+  if (OPEN.has(status)) return 'accent';
+  return 'neutral';
+};
+
+const OrdersTable = ({ orders, loading, onCancel }) => (
+  <Card title="Orders" subtitle="Your latest orders at Alpaca, open ones can be canceled.">
+    {loading ? (
+      <SkeletonBlock />
+    ) : orders && orders.length > 0 ? (
+      <div className="table-scroll">
         <table className="table">
           <thead>
             <tr>
+              <th>Sent</th>
               <th>Ticker</th>
-              <th>Type</th>
               <th>Side</th>
-              <th>Quantity</th>
-              <th>Filled</th>
-              <th>Avg Price</th>
+              <th>Type</th>
+              <th className="num">Shares</th>
+              <th className="num">Filled</th>
+              <th className="num">Avg price</th>
               <th>Status</th>
-              <th>Date</th>
-              <th>Action</th>
+              <th className="actions">
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {orders.map((order) => (
-              <tr key={`${order.symbol}-${order.submitted_at}`}>
-                <td>{order.symbol}</td>
-                <td>{order.order_type}</td>
-                <td style={{ color: order.side === 'buy' ? 'green' : 'red' }}>{order.side}</td>
-                <td>{order.qty}</td>
-                <td>{order.filled_qty}</td>
+              <tr key={order.id || `${order.symbol}-${order.submitted_at}`}>
+                <td className="muted tnum">{dateTime(order.submitted_at)}</td>
+                <td className="ticker">{order.symbol}</td>
                 <td>
-                  {isNaN(parseFloat(order.avg_fill_price)) ? '-' : `$${parseFloat(order.avg_fill_price).toFixed(2)}`}
+                  <SignalMark action={order.side} />
                 </td>
-                <td>{order.status}</td>
-                <td>{new Date(order.submitted_at).toLocaleString()}</td>
+                <td className="secondary">{label(order.type || order.order_type)}</td>
+                <td className="num">{number(order.qty, 0)}</td>
+                <td className="num">{number(order.filled_qty, 0)}</td>
+                <td className="num">{money(order.avg_fill_price)}</td>
                 <td>
-                  <button className="delete-btn" onClick={() => onCancel(order.id)}>Cancel</button>
+                  <StatusDot tone={statusTone(order.status)}>{label(order.status)}</StatusDot>
+                </td>
+                <td className="actions">
+                  {OPEN.has(order.status) && (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onCancel(order.id)}>
+                      Cancel
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      ) : (
-        <div className="empty-orders">
-          <SunIcon className="empty-svg" />
-          <div className="empty-block">
-            <p className="empty-text">You have no active orders.</p>
-            <p className="empty-subtext">Use the form on the left to create one.</p>
-          </div>
-        </div>
-      )}
-    </OverviewCard>
-  );
-};
+      </div>
+    ) : (
+      <EmptyState doodle={SunIcon} title="No orders yet" compact>
+        Orders you place with the form on the left, or that your strategies place, show up here.
+      </EmptyState>
+    )}
+  </Card>
+);
 
 export default OrdersTable;

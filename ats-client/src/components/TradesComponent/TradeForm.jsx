@@ -1,16 +1,41 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { placeOrder } from '@/services/tradeService';
 import allTickers from '@/data/tickers.json';
-import toast from 'react-hot-toast';
+import Card from '@/components/ui/Card';
+import Field from '@/components/ui/Field';
+import Segmented from '@/components/ui/Segmented';
 import './TradeForm.scss';
-import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 
+const names = new Map(allTickers.map((t) => [t.ticker, t.name]));
+
+const ORDER_TYPES = {
+  market: { label: 'Market', help: 'Fills right away at the best price available.' },
+  limit: { label: 'Limit', help: 'Fills only at your limit price or better, maybe not at all.' },
+  stop: { label: 'Stop', help: 'Waits until the price reaches the stop price, then fills at market.' },
+  stop_limit: {
+    label: 'Stop limit',
+    help: 'Waits until the price reaches the stop price, then becomes a limit order.',
+  },
+  trailing_stop: {
+    label: 'Trailing stop',
+    help: 'A stop that follows the price at a fixed distance in dollars or percent.',
+  },
+};
+
+const TIME_IN_FORCE = [
+  { value: 'day', label: 'Today' },
+  { value: 'gtc', label: 'Until canceled' },
+];
+
+/** The order ticket: what to trade, how much, at which price, and a sentence that says it back. */
 const TradeForm = ({ onOrderPlaced }) => {
   const [side, setSide] = useState('buy');
   const [symbol, setSymbol] = useState('');
-  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [orderType, setOrderType] = useState('market');
-  const [qty, setQty] = useState(1);
+  const [sizeBy, setSizeBy] = useState('shares');
+  const [qty, setQty] = useState('1');
   const [notional, setNotional] = useState('');
   const [timeInForce, setTimeInForce] = useState('day');
   const [limitPrice, setLimitPrice] = useState('');
@@ -19,54 +44,53 @@ const TradeForm = ({ onOrderPlaced }) => {
   const [trailPercent, setTrailPercent] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleInputChange = (e) => {
-    const value = e.target.value.toUpperCase();
-    setSymbol(value);
-    if (value.length >= 2) {
-      const matches = allTickers.filter((t) => t.ticker.startsWith(value)).slice(0, 10);
-      setSuggestions(matches);
-    } else {
-      setSuggestions([]);
+  const ticker = symbol.trim().toUpperCase();
+  const suggestions = useMemo(() => {
+    if (!showSuggestions || ticker.length < 1 || names.has(ticker)) return [];
+    return allTickers.filter((t) => t.ticker.startsWith(ticker)).slice(0, 8);
+  }, [ticker, showSuggestions]);
+
+  // Dollar amounts are only possible for market orders valid for the day.
+  const chooseSizeBy = (value) => {
+    setSizeBy(value);
+    if (value === 'dollars') {
+      setOrderType('market');
+      setTimeInForce('day');
     }
   };
 
-  const selectSuggestion = (ticker) => {
-    setSymbol(ticker);
-    setSuggestions([]);
+  const needsLimit = orderType === 'limit' || orderType === 'stop_limit';
+  const needsStop = orderType === 'stop' || orderType === 'stop_limit';
+
+  const summary = () => {
+    if (!ticker) return 'Pick a ticker to see the order.';
+    const amount = sizeBy === 'dollars' ? `$${notional || 0} of` : `${qty || 0} ${Number(qty) === 1 ? 'share' : 'shares'} of`;
+    const price = {
+      market: 'at market',
+      limit: `at $${limitPrice || '—'} or better`,
+      stop: `at market once it reaches $${stopPrice || '—'}`,
+      stop_limit: `at $${limitPrice || '—'} once it reaches $${stopPrice || '—'}`,
+      trailing_stop: trailPercent ? `with a ${trailPercent}% trailing stop` : `with a $${trailPrice || '—'} trailing stop`,
+    }[orderType];
+    const until = timeInForce === 'day' ? 'valid today' : 'valid until canceled';
+    return `${side === 'buy' ? 'Buy' : 'Sell'} ${amount} ${ticker} ${price}, ${until}.`;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const trimmed = symbol.trim().toUpperCase();
+    if (!ticker) return toast.error('Enter a ticker');
+    if (!names.has(ticker)) return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
 
-    if (!trimmed) return toast.error('Please enter a ticker symbol');
-    if (!allTickers.some((t) => t.ticker === trimmed)) {
-      return toast.error(`Ticker "${trimmed}" not found`);
-    }
-
-    const order = {
-      symbol: trimmed,
-      side,
-      order_type: orderType,
-      time_in_force: timeInForce,
-    };
-
-    if (notional) {
+    const order = { symbol: ticker, side, order_type: orderType, time_in_force: timeInForce };
+    if (sizeBy === 'dollars') {
+      if (!(Number(notional) > 0)) return toast.error('Enter the amount in dollars');
       order.notional = parseFloat(notional);
     } else {
+      if (!(Number(qty) > 0)) return toast.error('Enter the number of shares');
       order.qty = Number(qty);
     }
-
-    if (notional && qty) {
-      return toast.error("You can't specify both quantity and notional");
-    }
-
-    if (orderType === 'limit') order.limit_price = parseFloat(limitPrice);
-    if (orderType === 'stop') order.stop_price = parseFloat(stopPrice);
-    if (orderType === 'stop_limit') {
-      order.stop_price = parseFloat(stopPrice);
-      order.limit_price = parseFloat(limitPrice);
-    }
+    if (needsLimit) order.limit_price = parseFloat(limitPrice);
+    if (needsStop) order.stop_price = parseFloat(stopPrice);
     if (orderType === 'trailing_stop') {
       if (trailPrice) order.trail_price = parseFloat(trailPrice);
       if (trailPercent) order.trail_percent = parseFloat(trailPercent);
@@ -75,112 +99,170 @@ const TradeForm = ({ onOrderPlaced }) => {
     try {
       setLoading(true);
       await placeOrder(order);
-      toast.success('Order placed successfully!');
+      toast.success(`${side === 'buy' ? 'Buy' : 'Sell'} order for ${ticker} sent`);
       setSymbol('');
       setLimitPrice('');
       setStopPrice('');
       setTrailPrice('');
       setTrailPercent('');
-      setQty(1);
+      setQty('1');
       setNotional('');
       onOrderPlaced?.();
     } catch {
-      toast.error('Failed to place order');
+      toast.error('The order was not placed, check the fields and try again');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form className="trade-form" onSubmit={handleSubmit}>
-      <h2>Create Order</h2>
+    <Card as="form" className="ticket" title="New order" onSubmit={handleSubmit}>
+      <div className="ticket__fields">
+        <Segmented
+          block
+          label="Side"
+          value={side}
+          onChange={setSide}
+          options={[
+            { value: 'buy', label: 'Buy', tone: 'positive' },
+            { value: 'sell', label: 'Sell', tone: 'negative' },
+          ]}
+        />
 
-      <div className="side-selector">
-        <button type="button" onClick={() => setSide('buy')} className={side === 'buy' ? 'active-buy' : ''}>Buy</button>
-        <button type="button" onClick={() => setSide('sell')} className={side === 'sell' ? 'active-sell' : ''}>Sell</button>
+        <Field label="Ticker" htmlFor="ticket-symbol" help={names.get(ticker)}>
+          <div className="ticket__symbol">
+            <input
+              id="ticket-symbol"
+              type="text"
+              value={symbol}
+              onChange={(e) => {
+                setSymbol(e.target.value.toUpperCase());
+                setShowSuggestions(true);
+              }}
+              onFocus={() => setShowSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 120)}
+              placeholder="AAPL"
+              autoComplete="off"
+            />
+            {suggestions.length > 0 && (
+              <ul className="ticket__suggestions" role="listbox">
+                {suggestions.map((s) => (
+                  <li key={s.ticker}>
+                    <button
+                      type="button"
+                      onMouseDown={() => {
+                        setSymbol(s.ticker);
+                        setShowSuggestions(false);
+                      }}
+                    >
+                      <span className="ticker">{s.ticker}</span>
+                      <span className="muted">{s.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Field>
+
+        <Field label="Amount">
+          <Segmented
+            size="sm"
+            label="Amount in"
+            value={sizeBy}
+            onChange={chooseSizeBy}
+            options={[
+              { value: 'shares', label: 'Shares' },
+              { value: 'dollars', label: 'Dollars' },
+            ]}
+          />
+          {sizeBy === 'shares' ? (
+            <input
+              aria-label="Number of shares"
+              type="number"
+              min="1"
+              step="1"
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+            />
+          ) : (
+            <input
+              aria-label="Amount in dollars"
+              type="number"
+              min="1"
+              step="0.01"
+              placeholder="500.00"
+              value={notional}
+              onChange={(e) => setNotional(e.target.value)}
+            />
+          )}
+        </Field>
+
+        <Field
+          label="Order type"
+          htmlFor="ticket-type"
+          help={sizeBy === 'dollars' ? 'Dollar amounts trade at market, valid today.' : ORDER_TYPES[orderType].help}
+        >
+          <select
+            id="ticket-type"
+            value={orderType}
+            onChange={(e) => setOrderType(e.target.value)}
+            disabled={sizeBy === 'dollars'}
+          >
+            {Object.entries(ORDER_TYPES).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        {(needsStop || needsLimit) && (
+          <div className="ticket__row">
+            {needsStop && (
+              <Field label="Stop price" htmlFor="ticket-stop">
+                <input id="ticket-stop" type="number" step="0.01" value={stopPrice} onChange={(e) => setStopPrice(e.target.value)} />
+              </Field>
+            )}
+            {needsLimit && (
+              <Field label="Limit price" htmlFor="ticket-limit">
+                <input id="ticket-limit" type="number" step="0.01" value={limitPrice} onChange={(e) => setLimitPrice(e.target.value)} />
+              </Field>
+            )}
+          </div>
+        )}
+
+        {orderType === 'trailing_stop' && (
+          <div className="ticket__row">
+            <Field label="Trail in $" htmlFor="ticket-trail">
+              <input id="ticket-trail" type="number" step="0.01" value={trailPrice} onChange={(e) => setTrailPrice(e.target.value)} />
+            </Field>
+            <Field label="or in %" htmlFor="ticket-trail-pct">
+              <input id="ticket-trail-pct" type="number" step="0.1" value={trailPercent} onChange={(e) => setTrailPercent(e.target.value)} />
+            </Field>
+          </div>
+        )}
+
+        <Field label="Valid">
+          <Segmented
+            block
+            size="sm"
+            label="Valid"
+            value={timeInForce}
+            onChange={setTimeInForce}
+            options={TIME_IN_FORCE.map((o) => ({ ...o, disabled: sizeBy === 'dollars' }))}
+            disabled={sizeBy === 'dollars'}
+          />
+        </Field>
       </div>
 
-      <label htmlFor="symbol">Ticker Symbol</label>
-      <input
-        id="symbol"
-        type="text"
-        value={symbol}
-        onChange={handleInputChange}
-        onBlur={() => setTimeout(() => setSuggestions([]), 100)}
-        onFocus={(e) => handleInputChange({ target: { value: symbol } })}
-        placeholder="e.g. AAPL"
-        autoComplete="off"
-      />
-      {suggestions.length > 0 && (
-        <ul className="suggestions-list">
-          {suggestions.map((s) => (
-            <li key={s.ticker} onMouseDown={() => selectSuggestion(s.ticker)}>
-              <strong>{s.ticker}</strong> — {s.name}
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="ticket__summary">{summary()}</p>
 
-      <label htmlFor="orderType">Order Type</label>
-      <select id="orderType" value={orderType} onChange={(e) => setOrderType(e.target.value)}>
-        <option value="market">Market</option>
-        <option value="limit">Limit</option>
-        <option value="stop">Stop</option>
-        <option value="stop_limit">Stop Limit</option>
-        <option value="trailing_stop">Trailing Stop</option>
-      </select>
-
-      {(orderType === 'limit' || orderType === 'stop_limit') && (
-        <>
-          <label htmlFor="limitPrice">Limit Price</label>
-          <input type="number" id="limitPrice" value={limitPrice} onChange={(e) => setLimitPrice(e.target.value)} />
-        </>
-      )}
-
-      {(orderType === 'stop' || orderType === 'stop_limit') && (
-        <>
-          <label htmlFor="stopPrice">Stop Price</label>
-          <input type="number" id="stopPrice" value={stopPrice} onChange={(e) => setStopPrice(e.target.value)} />
-        </>
-      )}
-
-      {orderType === 'trailing_stop' && (
-        <>
-          <label htmlFor="trailPrice">Trail Price</label>
-          <input type="number" id="trailPrice" value={trailPrice} onChange={(e) => setTrailPrice(e.target.value)} />
-          <label htmlFor="trailPercent">Trail Percent</label>
-          <input type="number" id="trailPercent" value={trailPercent} onChange={(e) => setTrailPercent(e.target.value)} />
-        </>
-      )}
-
-      <label htmlFor="qty">Quantity</label>
-      <input type="number" id="qty" value={qty} onChange={(e) => setQty(e.target.value)} disabled={!!notional} />
-
-      <label htmlFor="notional">Notional ($)</label>
-      <input 
-        type="number"
-        id="notional"
-        value={notional}
-        onChange={(e) => setNotional(e.target.value)}
-        disabled={qty || orderType !== 'market' || timeInForce !=="day"} />
-
-      <label htmlFor="timeInForce">Time in Force</label>
-      <select id="timeInForce" value={timeInForce} onChange={(e) => setTimeInForce(e.target.value)}>
-        <option value="day">DAY</option>
-        <option value="gtc">GTC</option>
-      </select>
-
-      <button className="submit-btn" type="submit" disabled={loading}>
-        {loading ? (
-          <div className="spinner-wrapper">
-            <LoaderSpinner size={18} />
-            Submitting...
-          </div>
-        ) : (
-          'Place Order'
-        )}
+      <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={loading}>
+        {loading ? 'Sending…' : `${side === 'buy' ? 'Buy' : 'Sell'}${ticker ? ` ${ticker}` : ''}`}
       </button>
-    </form>
+      <p className="ticket__note">Paper account: orders use virtual money.</p>
+    </Card>
   );
 };
 

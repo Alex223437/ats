@@ -1,145 +1,154 @@
 import { useEffect, useState } from 'react';
-import useSettingsApi from '@/hooks/useSettingsApi';
 import toast from 'react-hot-toast';
-import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
+import useSettingsApi from '@/hooks/useSettingsApi';
+import Card from '@/components/ui/Card';
+import Field from '@/components/ui/Field';
+import StatusDot from '@/components/ui/StatusDot';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import ConfirmModal from '../ModalComponent/ConfirmModal';
 
+const PAPER_URL = 'https://paper-api.alpaca.markets';
+
 const BrokerIntegrationCard = () => {
-  const {
-    fetchBroker,
-    updateBroker,
-    disconnectBroker,
-    brokerData,
-    loadingBroker,
-    updatingBroker,
-    disconnectingBroker,
-  } = useSettingsApi();
+  const { fetchBroker, updateBroker, disconnectBroker, loadingBroker, updatingBroker, disconnectingBroker } =
+    useSettingsApi();
 
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
-  const [baseUrl, setBaseUrl] = useState('https://paper-api.alpaca.markets');
+  const [baseUrl, setBaseUrl] = useState(PAPER_URL);
   const [connected, setConnected] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
-    fetchBroker().then((res) => {
-      if (res?.connected) {
-        setConnected(true);
-        setApiKey('••••••••••••');
-        setApiSecret('••••••••••••');
-        setBaseUrl(res.base_url || baseUrl);
-      } else {
-        setConnected(false);
-      }
-    });
+    fetchBroker()
+      .then((res) => {
+        setConnected(Boolean(res?.connected));
+        if (res?.connected) setBaseUrl(res.base_url || PAPER_URL);
+      })
+      .catch(() => setConnected(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleConnect = async () => {
+  const handleConnect = async (e) => {
+    e.preventDefault();
+    if (!apiKey.trim() || !apiSecret.trim()) return toast.error('Enter the key ID and the secret');
     try {
-      await updateBroker({
-        broker: 'alpaca',
-        api_key: apiKey,
-        api_secret: apiSecret,
-        base_url: baseUrl,
-      });
-      toast.success('Broker connected');
+      await updateBroker({ broker: 'alpaca', api_key: apiKey.trim(), api_secret: apiSecret.trim(), base_url: baseUrl });
+      toast.success('Alpaca connected');
       setConnected(true);
+      setApiKey('');
+      setApiSecret('');
     } catch {
-      toast.error('Failed to connect broker');
+      toast.error('Alpaca did not accept the keys, check them and the address');
     }
   };
 
-  const handleDisconnect = async () => {
-    setShowModal(true);
-  };
-
   const confirmDisconnect = async () => {
-  try {
-    await disconnectBroker('alpaca');
-    toast.success('Broker disconnected');
-    setConnected(false);
-    setApiKey('');
-    setApiSecret('');
-    setShowModal(false);
-  } catch {
-    toast.error('Failed to disconnect broker');
-  }
-};
-  const handleCancel = () => {
-    setShowModal(false);
+    try {
+      await disconnectBroker('alpaca');
+      toast.success('Alpaca disconnected');
+      setConnected(false);
+    } catch {
+      toast.error('Could not disconnect Alpaca');
+    } finally {
+      setShowModal(false);
+    }
   };
 
-  if (loadingBroker) {
-    return (
-      <div className="settings-form broker-form">
-        <h2>Broker Integration</h2>
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '1.5rem 0' }}>
-          <LoaderSpinner size={60} color="#a78bfa" />
-        </div>
-      </div>
-    );
-  }
+  const paper = baseUrl.includes('paper');
 
   return (
-    <>
-      {connected ? (
-        <div className="broker-card-connected">
-          <div className="broker-header">
-            <h3>Alpaca</h3>
-            <span className="status-tag">Connected</span>
+    <Card
+      as={connected ? 'section' : 'form'}
+      onSubmit={connected ? undefined : handleConnect}
+      title="Alpaca"
+      subtitle="The broker ATS sends orders to and reads your account from."
+    >
+      {loadingBroker ? (
+        <SkeletonBlock rows={3} />
+      ) : connected ? (
+        <div className="broker-connected">
+          <div>
+            <StatusDot tone="positive">Connected</StatusDot>
+            <p className="field__help broker-connected__mode">
+              {paper ? 'Paper account: trades use virtual money.' : 'Live account: trades use real money.'}
+            </p>
           </div>
-          <div className="broker-actions">
-            <button onClick={handleDisconnect} disabled={disconnectingBroker}>
-              {disconnectingBroker ? 'Disconnecting...' : 'Disconnect'}
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn btn--danger btn--sm"
+            onClick={() => setShowModal(true)}
+            disabled={disconnectingBroker}
+          >
+            {disconnectingBroker ? 'Disconnecting…' : 'Disconnect'}
+          </button>
         </div>
       ) : (
-        <form className="settings-form broker-form">
-          <h2>Broker Integration</h2>
-
-          <label>API Key</label>
-          <input
-            type="text"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            disabled={updatingBroker || disconnectingBroker}
-          />
-
-          <label>API Secret</label>
-          <input
-            type="password"
-            value={apiSecret}
-            onChange={(e) => setApiSecret(e.target.value)}
-            disabled={updatingBroker || disconnectingBroker}
-          />
-
-          <label>Base URL</label>
-          <input
-            type="text"
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            disabled={updatingBroker || disconnectingBroker}
-          />
-
-          <div className="button-group">
-            <button onClick={handleConnect} disabled={updatingBroker}>
-              {updatingBroker ? 'Connecting...' : 'Connect'}
+        <>
+          <ol className="settings-steps">
+            <li>Sign in at alpaca.markets and open your paper trading account.</li>
+            <li>Under API keys, generate a key. Copy the key ID and the secret, the secret is shown once.</li>
+            <li>Paste both here and connect.</li>
+          </ol>
+          <div className="settings-fields">
+            <div className="form-grid">
+              <Field label="Key ID" htmlFor="alpaca-key">
+                <input
+                  id="alpaca-key"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="PK…"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  disabled={updatingBroker}
+                />
+              </Field>
+              <Field label="Secret" htmlFor="alpaca-secret">
+                <input
+                  id="alpaca-secret"
+                  type="password"
+                  autoComplete="off"
+                  value={apiSecret}
+                  onChange={(e) => setApiSecret(e.target.value)}
+                  disabled={updatingBroker}
+                />
+              </Field>
+            </div>
+            <Field
+              label="Address"
+              htmlFor="alpaca-url"
+              hint="Paper trading uses paper-api.alpaca.markets. Change it only for a live account, which trades real money."
+            >
+              <input
+                id="alpaca-url"
+                type="url"
+                className="mono"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                disabled={updatingBroker}
+              />
+            </Field>
+          </div>
+          <div className="settings-actions">
+            <button type="submit" className="btn btn--primary" disabled={updatingBroker}>
+              {updatingBroker ? 'Connecting…' : 'Connect Alpaca'}
             </button>
           </div>
-        </form>
+        </>
       )}
 
       <ConfirmModal
         isOpen={showModal}
-        title="Disconnect Broker"
-        message="Are you sure you want to disconnect Alpaca broker?"
-        confirmText="Yes, Disconnect"
-        cancelText="Cancel"
+        title="Disconnect Alpaca?"
+        message="Strategies stop placing orders until you connect again. Positions at Alpaca stay as they are."
+        confirmText="Disconnect"
+        busyText="Disconnecting…"
+        loading={disconnectingBroker}
         onConfirm={confirmDisconnect}
-        onCancel={handleCancel}
+        onCancel={() => setShowModal(false)}
       />
-    </>
+    </Card>
   );
 };
 

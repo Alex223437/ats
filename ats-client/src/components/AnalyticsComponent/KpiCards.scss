@@ -1,31 +1,46 @@
-.kpi-cards {
-  display: flex;
-  gap: 24px;
-  grid-column: span 2;
-}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
 
-.kpi-card {
-  width: 100%;
-  background-color: #1e1b4b;
-  padding: 20px;
-  border-radius: 12px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.25);
-  text-align: center;
-  height: 100%;
+  &__cell {
+    padding: 16px 20px;
+    min-width: 0;
+
+    & + & {
+      border-left: 1px solid var(--line);
+    }
+  }
 
   &__label {
-    font-size: 14px;
-    color: #a5b4fc;
-    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-3);
   }
 
   &__value {
+    margin-top: 8px;
     font-size: 24px;
-    font-weight: bold;
-    color: #ffffff;
+    line-height: 1;
+    font-weight: 500;
+  }
 
-    &.negative {
-      color: #f87171;
+  &.is-loading &__value {
+    color: var(--text-3);
+  }
+}
+
+@media (max-width: 1100px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    &__cell {
+      border-left: 0 !important;
+      border-bottom: 1px solid var(--line);
     }
   }
 }

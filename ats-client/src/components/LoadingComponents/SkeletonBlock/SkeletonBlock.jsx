@@ -1,13 +1,11 @@
 import './SkeletonBlock.scss';
 
-const SkeletonBlock = ({ rows = 5 }) => {
-  return (
-    <div className="skeleton-table">
-      {[...Array(rows)].map((_, i) => (
-        <div key={i} className="skeleton-row" />
-      ))}
-    </div>
-  );
-};
+const SkeletonBlock = ({ rows = 5 }) => (
+  <div className="skeleton" aria-busy="true" aria-label="Loading">
+    {[...Array(rows)].map((_, i) => (
+      <div key={i} className="skeleton__row" />
+    ))}
+  </div>
+);
 
 export default SkeletonBlock;

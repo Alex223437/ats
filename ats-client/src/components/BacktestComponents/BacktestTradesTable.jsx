@@ -1,54 +1,50 @@
-import React from "react";
-import SkeletonBlock from "@/components/LoadingComponents/SkeletonBlock/SkeletonBlock";
-import CircleIcon from "@/assets/svg/circle.svg?react";
-import "./BacktestTradesTable.scss";
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import SignalMark from '@/components/ui/SignalMark';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import CircleIcon from '@/assets/svg/circle.svg?react';
+import { dateTime, label, money, percent, tone } from '@/utils/format';
 
 export default function BacktestTradesTable({ trades = [], loading = false }) {
   const hasData = Array.isArray(trades) && trades.length > 0;
-
   return (
-    <div className="trades-table">
-      <h3 className="trades-table__title">Trades Table</h3>
-
+    <Card title="Trades" subtitle={hasData ? `${trades.length} trades in the period` : undefined}>
       {loading ? (
         <SkeletonBlock rows={5} />
       ) : !hasData ? (
-        <div className="empty-chart">
-          <p>No trades available for selected period.</p>
-          <CircleIcon className="empty-icon empty-icon-empty" />
-        </div>
+        <EmptyState doodle={CircleIcon} title="No trades" compact>
+          The rules never matched in this period. Try a longer period or other rules.
+        </EmptyState>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Action</th>
-              <th>Price</th>
-              <th>Result</th>
-              <th>PnL</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trades.map((trade, index) => (
-              <tr key={index}>
-                <td>{index + 1}</td>
-                <td>
-                  <span className={`badge ${trade.action === "buy" ? "buy" : "sell"}`}>
-                    {trade.action.toUpperCase()}
-                  </span>
-                </td>
-                <td>{trade.price.toFixed(2)}</td>
-                <td>{trade.result.toUpperCase()}</td>
-                <td style={{ color: trade.pnl >= 0 ? "#22c55e" : "#ef4444" }}>
-                  {trade.pnl >= 0 ? "+" : ""}{trade.pnl.toFixed(2)}%
-                </td>
-                <td>{new Date(trade.time).toLocaleString()}</td>
+        <div className="table-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th className="num">#</th>
+                <th>Time</th>
+                <th>Side</th>
+                <th className="num">Price</th>
+                <th>Result</th>
+                <th className="num">Return</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {trades.map((trade, index) => (
+                <tr key={index}>
+                  <td className="num muted">{index + 1}</td>
+                  <td className="muted tnum">{dateTime(trade.time)}</td>
+                  <td>
+                    <SignalMark action={trade.action} />
+                  </td>
+                  <td className="num">{money(trade.price)}</td>
+                  <td className="secondary">{label(trade.result)}</td>
+                  <td className={`num ${tone(trade.pnl)}`}>{percent(trade.pnl, { signed: true })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </Card>
   );
 }

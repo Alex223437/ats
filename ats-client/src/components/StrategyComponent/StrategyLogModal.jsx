@@ -1,75 +1,97 @@
-import React, { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import SignalMark from '@/components/ui/SignalMark';
+import StatusDot from '@/components/ui/StatusDot';
+import { dateTime, label, money } from '@/utils/format';
+import '@/components/ModalComponent/ConfirmModal.scss';
 import './StrategyLogModal.scss';
 
+/** Every signal a strategy recorded, with the indicator values behind it on request. */
 const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
   const [expandedId, setExpandedId] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const toggleDebug = (id) => {
-    setExpandedId(expandedId === id ? null : id);
-  };
-
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="overview-card" onClick={(e) => e.stopPropagation()}>
-        <div className="overview-card__title">
-          Logs for <strong>{strategyTitle}</strong>
+    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal__panel modal__panel--wide log" role="dialog" aria-modal="true" aria-labelledby="log-title">
+        <div className="log__head">
+          <div>
+            <h2 id="log-title" className="modal__title">
+              Signal log
+            </h2>
+            <p className="card__subtitle">{strategyTitle}</p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+            <X aria-hidden="true" />
+          </button>
         </div>
-        <div className="overview-card__content">
-          {logs.length === 0 ? (
-            <p>No logs found for this strategy.</p>
-          ) : (
+
+        {logs.length === 0 ? (
+          <p className="secondary">This strategy has not recorded any signal yet.</p>
+        ) : (
+          <div className="log__table">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Ticker</th>
-                  <th>Action</th>
-                  <th>Price</th>
-                  <th>Executed</th>
-                  <th>Status</th>
                   <th>Time</th>
-                  <th></th>
+                  <th>Ticker</th>
+                  <th>Signal</th>
+                  <th className="num">Price</th>
+                  <th>Order</th>
+                  <th>Result</th>
+                  <th className="actions">
+                    <span className="visually-hidden">Details</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {logs.map((log) => (
-                  <React.Fragment key={log.id}>
+                  <Fragment key={log.id}>
                     <tr>
-                      <td>{log.ticker}</td>
+                      <td className="muted tnum">{dateTime(log.created_at)}</td>
+                      <td className="ticker">{log.ticker}</td>
                       <td>
-                        <span className={`signal-tag ${log.action || 'hold'}`}>
-                          {log.action?.toUpperCase() || 'HOLD'}
-                        </span>
+                        <SignalMark action={log.action || 'hold'} />
                       </td>
-                      <td>${log.price?.toFixed(2) || '—'}</td>
-                      <td>{log.executed ? '✅' : '❌'}</td>
-                      <td>{log.result || '—'}</td>
-                      <td>{new Date(log.created_at).toLocaleString()}</td>
+                      <td className="num">{money(log.price)}</td>
                       <td>
+                        <StatusDot tone={log.executed ? 'positive' : 'neutral'}>
+                          {log.executed ? 'Placed' : 'Not placed'}
+                        </StatusDot>
+                      </td>
+                      <td className="secondary log__result">{label(log.result)}</td>
+                      <td className="actions">
                         <button
-                          style={{ fontSize: '12px', padding: '4px 8px' }}
-                          onClick={() => toggleDebug(log.id)}
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          aria-expanded={expandedId === log.id}
+                          onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}
                         >
-                          {expandedId === log.id ? 'Hide' : 'Details'}
+                          {expandedId === log.id ? 'Hide' : 'Values'}
                         </button>
                       </td>
                     </tr>
                     {expandedId === log.id && (
                       <tr>
-                        <td colSpan="7">
-                          <pre className="debug-json">
-                            {JSON.stringify(log.debug_data, null, 2)}
-                          </pre>
+                        <td colSpan="7" className="log__debug-cell">
+                          <pre className="log__debug">{JSON.stringify(log.debug_data, null, 2)}</pre>
                         </td>
                       </tr>
                     )}
-                  </React.Fragment>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
-          )}
-          <button onClick={onClose}>Close</button>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

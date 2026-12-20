@@ -1,51 +1,53 @@
 import { Link } from 'react-router-dom';
-import OverviewCard from './OverviewCard';
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import SignalMark from '@/components/ui/SignalMark';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import FlowerIcon from '@/assets/svg/flower.svg?react';
-import './DashboardOverview.scss';
 
-const ActiveStrategies = ({ strategies = [], loading }) => {
-  const hasStrategies = Array.isArray(strategies) && strategies.length > 0;
+const TITLE = 'Running strategies';
+const HINT = 'Each running strategy with each of its tickers and the last signal it gave.';
 
-  return (
-    <OverviewCard title="Active Strategies">
-      {loading ? (
-        <SkeletonBlock rows={3} />
-      ) : hasStrategies ? (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Strategy</th>
-              <th>Symbol</th>
-              <th>Signal</th>
+const ActiveStrategies = ({ strategies = [], loading }) => (
+  <Card title={TITLE} hint={HINT}>
+    {loading ? (
+      <SkeletonBlock rows={3} />
+    ) : strategies.length > 0 ? (
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Strategy</th>
+            <th>Ticker</th>
+            <th>Last signal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {strategies.map((s) => (
+            <tr key={s.id}>
+              <td>{s.title}</td>
+              <td className="ticker">{s.ticker}</td>
+              <td>
+                <SignalMark action={s.last_signal} />
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {strategies.map((s) => (
-              <tr key={s.id}>
-                <td>{s.title}</td>
-                <td>{s.ticker}</td>
-                <td>
-                  <span className={`signal-tag ${s.last_signal?.toLowerCase()}`}>
-                    {s.last_signal?.toUpperCase() || '—'}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <div className="empty-orders empty-strategies">
-          <FlowerIcon className="empty-svg empty-svg-fill"/>
-          <div className="empty-block">
-            <p className="empty-text">No active strategies yet</p>
-            <p className="empty-subtext">Create your first strategy to start trading</p>
-            <Link to="/strategy" className="empty-btn">Go to Strategies</Link>
-          </div>
-        </div>
-      )}
-    </OverviewCard>
-  );
-};
+          ))}
+        </tbody>
+      </table>
+    ) : (
+      <EmptyState
+        doodle={FlowerIcon}
+        title="No strategy is running"
+        compact
+        action={
+          <Link to="/strategy" className="btn btn--secondary btn--sm">
+            Go to strategies
+          </Link>
+        }
+      >
+        A strategy checks your tickers on a schedule and tells you when to buy or sell.
+      </EmptyState>
+    )}
+  </Card>
+);
 
 export default ActiveStrategies;

@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react';
-import useSettingsApi from '@/hooks/useSettingsApi';
 import toast from 'react-hot-toast';
+import useSettingsApi from '@/hooks/useSettingsApi';
+import Card from '@/components/ui/Card';
+import Segmented from '@/components/ui/Segmented';
 
 const NotificationSettingsCard = () => {
-  const {
-    fetchNotifications,
-    updateNotifications,
-    notificationSettings,
-    loadingNotifications,
-    updatingNotifications,
-  } = useSettingsApi();
+  const { fetchNotifications, updateNotifications, notificationSettings, updatingNotifications } =
+    useSettingsApi();
 
   const [emailAlerts, setEmailAlerts] = useState(false);
   const [onSignal, setOnSignal] = useState(false);
@@ -18,6 +15,7 @@ const NotificationSettingsCard = () => {
 
   useEffect(() => {
     fetchNotifications();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -29,7 +27,8 @@ const NotificationSettingsCard = () => {
     }
   }, [notificationSettings]);
 
-  const handleSave = async () => {
+  const handleSave = async (e) => {
+    e.preventDefault();
     try {
       await updateNotifications({
         email_alerts_enabled: emailAlerts,
@@ -37,65 +36,52 @@ const NotificationSettingsCard = () => {
         notify_on_order_filled: onOrderFilled,
         notify_on_error: onError,
       });
-      toast.success('Notification settings saved');
+      toast.success('Notifications saved');
     } catch {
-      toast.error('Failed to save notification settings');
+      toast.error('Notifications were not saved, try again');
     }
   };
 
+  const options = [
+    ['signal', 'A strategy gives a signal', onSignal, setOnSignal],
+    ['filled', 'An order is filled', onOrderFilled, setOnOrderFilled],
+    ['error', 'Something goes wrong, for example a rejected order', onError, setOnError],
+  ];
+
   return (
-    <form className="settings-form">
-      <h2>Notification Settings</h2>
-
-      <label>Email Alerts</label>
-      <div className="notification-toggle-group">
-        <div
-          className={`toggle-button ${emailAlerts ? 'active' : ''}`}
-          onClick={() => setEmailAlerts(true)}
-        >
-          On
-        </div>
-        <div
-          className={`toggle-button ${!emailAlerts ? 'active' : ''}`}
-          onClick={() => setEmailAlerts(false)}
-        >
-          Off
-        </div>
-      </div>
-
-      <label>
-        <input
-          type="checkbox"
-          checked={onSignal}
-          onChange={(e) => setOnSignal(e.target.checked)}
-        />{' '}
-        On Signal
-      </label>
-
-      <label>
-        <input
-          type="checkbox"
-          checked={onOrderFilled}
-          onChange={(e) => setOnOrderFilled(e.target.checked)}
-        />{' '}
-        On Order Filled
-      </label>
-
-      <label>
-        <input
-          type="checkbox"
-          checked={onError}
-          onChange={(e) => setOnError(e.target.checked)}
-        />{' '}
-        On Error
-      </label>
-
-      <div className="button-group">
-        <button type="button" onClick={handleSave} disabled={updatingNotifications}>
-          {updatingNotifications ? 'Saving...' : 'Save'}
+    <Card
+      as="form"
+      onSubmit={handleSave}
+      title="Email notifications"
+      subtitle="Emails go to the address of your account."
+      actions={
+        <Segmented
+          size="sm"
+          label="Email notifications"
+          value={emailAlerts ? 'on' : 'off'}
+          onChange={(v) => setEmailAlerts(v === 'on')}
+          options={[
+            { value: 'on', label: 'On' },
+            { value: 'off', label: 'Off' },
+          ]}
+        />
+      }
+    >
+      <fieldset className="settings-checks" disabled={!emailAlerts}>
+        <legend className="field__label">Email me when</legend>
+        {options.map(([key, text, checked, set]) => (
+          <label key={key} className="check">
+            <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
+            {text}
+          </label>
+        ))}
+      </fieldset>
+      <div className="settings-actions">
+        <button type="submit" className="btn btn--primary" disabled={updatingNotifications}>
+          {updatingNotifications ? 'Saving…' : 'Save notifications'}
         </button>
       </div>
-    </form>
+    </Card>
   );
 };
 

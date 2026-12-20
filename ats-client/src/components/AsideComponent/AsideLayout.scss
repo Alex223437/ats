@@ -1,195 +1,165 @@
-.aside {
-  width: 350px;
-  height: -webkit-fill-available;
-  max-height: 100%;
+/* Side panels of the pages: watchlist, strategy list. */
+
+.watchlist {
   display: flex;
   flex-direction: column;
-  padding: 25px 10px;
-  margin: 24px 0 0 0;
-  border-radius: 12px;
-  background-color: #1e1b4b;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
 
-  &__title {
-    text-align: center;
-    font-size: 18px;
-    font-weight: bold;
-    margin: 0;
+  .card__header {
+    margin-bottom: 12px;
   }
 
-  &__navigation {
-    margin-top: 15px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+  &__empty {
+    padding: 4px 0 12px;
+    font-size: 13px;
+    color: var(--text-2);
   }
 
   &__list {
-    list-style-type: none;
     display: flex;
-    gap: 10px;
     flex-direction: column;
-    padding: 0;
-    margin: 0;
+    gap: 2px;
+    margin: 0 -8px;
+  }
 
-    &-item {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-      cursor: pointer;
-      transition: background 0.2s ease;
-      border-radius: 12px;
+  &__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border-radius: var(--radius);
+    transition: background-color var(--t-fast) var(--ease);
 
-      &-txt {
-        color: black;
-        font-weight: bold;
-      }
+    &:hover {
+      background: var(--raised);
+    }
 
-
-
-      &.active {
-        background: linear-gradient(90deg, #3C2CF2, rgb(64, 36,117)) ;
-        color: white;
-        font-weight: bold;
-      }
-
-      &:hover {
-        background: #2416c6;
-      }
+    &.is-selected {
+      background: var(--raised);
+      box-shadow: inset 2px 0 0 var(--accent);
     }
   }
 
-  &__btn {
-    border-radius: 12px;
-    width: 100%;
-    padding: 20px;
-    background: black;
-    color: white;
-    font-size: 21px;
-    border: none;
-    cursor: pointer;
-    transition: background 0.2s ease;
+  &__select {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    height: 36px;
+    padding: 0 8px 0 12px;
+    text-align: left;
+    border-radius: var(--radius);
+  }
 
-    &:hover {
-      background: #232042;
-    }
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  &__remove {
+    margin-right: 4px;
+    opacity: 0;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+
+  &__row:hover &__remove,
+  &__remove:focus-visible {
+    opacity: 1;
   }
 
   &__form {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    margin-top: 20px;
-    padding: 0 10px;
     position: relative;
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
 
     input {
-      background-color: #261d4d; // мягкий тёмный фон
-      color: #f8fafc;
-      border: 1px solid #3c2cf2;
-      border-radius: 8px;
-      padding: 10px;
-      font-size: 14px;
-      transition: border 0.3s;
-
-      &:focus {
-        outline: none;
-        border-color: #7c3aed; // фиолетовый акцент
-        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.3);
-      }
-
-      &::placeholder {
-        color: #94a3b8;
-      }
+      font-family: var(--font-mono);
+      font-size: 13px;
     }
 
-    &__submit {
-      background: linear-gradient(135deg, #3c2cf2, #7c3aed);
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-weight: bold;
-      padding: 10px;
-      font-size: 15px;
-      cursor: pointer;
-      transition: background 0.3s;
-
-      &:hover {
-        background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-      }
-
-      &:active {
-        transform: scale(0.97);
-      }
-    }
-    select {
-      background-color: #261d4d;
-      color: #f8fafc;
-      border: 1px solid #3c2cf2;
-      border-radius: 8px;
-      padding: 10px;
-      font-size: 14px;
-      transition: border 0.3s;
-
-      &:focus {
-        outline: none;
-        border-color: #7c3aed;
-        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.3);
-      }
-
-      option {
-        background-color: #1e1b4b;
-        color: #f8fafc;
-      }
+    .btn {
+      flex: none;
+      width: 36px;
+      padding: 0;
     }
   }
-  &__delete {
+
+  &__suggestions {
     position: absolute;
-    border: none;
-    background: none;
-    color: white;
-    font-size: 20px;
-    font-weight: bold;
-    padding: 10px;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    cursor: pointer;
-  }
-  .suggestions-list {
-    background-color: #1e1b4b;
-    border: 1px solid #3c2cf2;
-    border-radius: 10px;
-    padding: 6px 0;
-    margin-top: -5px;
-    list-style: none;
-    max-height: 200px;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    max-height: 264px;
     overflow-y: auto;
-    z-index: 20;
-    position: absolute;
-    top: 110%;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
+    padding: 4px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
 
-    li {
-      padding: 10px 14px;
-      cursor: pointer;
-      color: #e0e7ff;
-      font-size: 14px;
-      transition: background-color 0.2s ease;
+    button {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      width: 100%;
+      height: 32px;
+      padding: 0 8px;
+      text-align: left;
+      border-radius: var(--radius-sm);
 
-      &:hover {
-        background-color: rgba(124, 58, 237, 0.2);
-      }
-
-      strong {
-        color: #c4b5fd;
-        font-weight: 600;
+      &:hover,
+      &:focus-visible {
+        background: var(--raised-hover);
       }
     }
   }
 }
 
+.strategy-list {
+  &__item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 12px;
+    text-align: left;
+    border-radius: var(--radius);
+  }
 
+  &__title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  &__meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+
+    .status {
+      font-size: 12px;
+    }
+
+    .mono {
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
