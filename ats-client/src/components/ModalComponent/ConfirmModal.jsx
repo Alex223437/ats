@@ -1,38 +1,50 @@
 import { useEffect, useRef } from 'react';
 import './ConfirmModal.scss';
 
-const ConfirmModal = ({ isOpen, title, message, onConfirm, onCancel, loading }) => {
-  const modalRef = useRef(null);
+/** Asks once before something that cannot be undone. Escape or a click outside cancels. */
+const ConfirmModal = ({
+  isOpen,
+  title,
+  message,
+  onConfirm,
+  onCancel,
+  loading,
+  confirmText = 'Confirm',
+  cancelText = 'Cancel',
+  busyText = 'Working…',
+  tone = 'danger',
+}) => {
+  const cancelRef = useRef(null);
 
   useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (modalRef.current && !modalRef.current.contains(e.target)) {
-        onCancel(); 
-      }
+    if (!isOpen) return undefined;
+    cancelRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onCancel();
     };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, [isOpen, onCancel]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" ref={modalRef}>
-        <h3>{title}</h3>
-        <p>{message}</p>
-        <div className="modal-actions">
-          <button className="cancel-btn" onClick={onCancel} disabled={loading}>
-            Cancel
+    <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+      <div className="modal__panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title" className="modal__title">
+          {title}
+        </h2>
+        {message && <p className="modal__text">{message}</p>}
+        <div className="modal__actions">
+          <button ref={cancelRef} className="btn btn--secondary" onClick={onCancel} disabled={loading}>
+            {cancelText}
           </button>
-          <button className="confirm-btn" onClick={onConfirm} disabled={loading}>
-            {loading ? 'Disconnecting...' : 'Confirm'}
+          <button
+            className={`btn ${tone === 'danger' ? 'btn--danger' : 'btn--primary'}`}
+            onClick={onConfirm}
+            disabled={loading}
+          >
+            {loading ? busyText : confirmText}
           </button>
         </div>
       </div>

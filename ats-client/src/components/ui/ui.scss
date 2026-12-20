@@ -1,0 +1,289 @@
+/* Shared interface pieces: page header, hint, empty state, signal marks, status, segmented. */
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+
+  &__title {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 500;
+  }
+
+  &__desc {
+    max-width: 640px;
+    margin-top: 4px;
+    color: var(--text-2);
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+}
+
+/* ---- Hint ----------------------------------------------------------------------- */
+
+.hint {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+
+  &__button {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-3);
+    border-radius: 50%;
+    transition: color var(--t-fast) var(--ease);
+
+    svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 1.5;
+    }
+
+    &:hover {
+      color: var(--text);
+    }
+  }
+
+  &__bubble {
+    position: absolute;
+    left: -8px;
+    bottom: calc(100% + 8px);
+    z-index: 60;
+    display: none;
+    width: max-content;
+    max-width: 280px;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 400;
+    color: var(--text-2);
+    text-align: left;
+    white-space: normal;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    pointer-events: none;
+  }
+
+  &--end &__bubble {
+    left: auto;
+    right: -8px;
+  }
+
+  &.is-open &__bubble {
+    display: block;
+    animation: hint-in var(--t-med) var(--ease);
+  }
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ---- Empty state with a doodle ------------------------------------------------- */
+
+.doodle [fill='#000'],
+.doodle [fill='black'] {
+  fill: currentColor;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px 16px;
+  text-align: center;
+
+  &__doodle {
+    width: 88px;
+    height: 88px;
+    margin-bottom: 12px;
+    color: var(--text-3);
+  }
+
+  &__title {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  &__text {
+    max-width: 340px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--text-2);
+  }
+
+  &__action {
+    margin-top: 12px;
+  }
+
+  &--compact {
+    padding: 12px;
+
+    .empty__doodle {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 8px;
+    }
+  }
+}
+
+/* ---- Signal marks and statuses ------------------------------------------------- */
+
+.signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+
+  &--buy {
+    color: var(--positive);
+  }
+
+  &--sell {
+    color: var(--negative);
+  }
+
+  &--hold {
+    color: var(--text-3);
+  }
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+
+  &__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-3);
+  }
+
+  &--positive .status__dot {
+    background: var(--positive);
+  }
+
+  &--negative .status__dot {
+    background: var(--negative);
+  }
+
+  &--accent .status__dot {
+    background: var(--accent);
+  }
+}
+
+/* ---- Segmented control --------------------------------------------------------- */
+
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+
+  &--block {
+    display: flex;
+    align-self: stretch;
+
+    .segmented__item {
+      flex: 1;
+    }
+  }
+
+  &__item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-2);
+    border-radius: var(--radius-sm);
+    transition:
+      background-color var(--t-fast) var(--ease),
+      color var(--t-fast) var(--ease);
+
+    svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 1.5;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--text);
+    }
+
+    &.is-selected {
+      color: var(--text);
+      background: var(--raised);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    &.is-selected.tone-positive {
+      color: var(--positive);
+    }
+
+    &.is-selected.tone-negative {
+      color: var(--negative);
+    }
+  }
+
+  &--sm .segmented__item {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+/* ---- Chart tooltip --------------------------------------------------------------- */
+
+.chart-tooltip {
+  padding: 8px 10px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+
+  &__label {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  &__value {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+}

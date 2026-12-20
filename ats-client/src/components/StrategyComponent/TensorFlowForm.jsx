@@ -1,9 +1,21 @@
 import { useState, useEffect } from 'react';
-import { fetchUserStocks } from '../../services/stockService';
 import { toast } from 'react-hot-toast';
-import StarIcon from '@/assets/svg/star1.svg?react';
-import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
+import { fetchUserStocks } from '../../services/stockService';
 import { fetchStrategyTickers, setStrategyTickers } from '../../services/strategyService';
+import Card from '@/components/ui/Card';
+import Field from '@/components/ui/Field';
+import Segmented from '@/components/ui/Segmented';
+import StatusDot from '@/components/ui/StatusDot';
+import { dateTime } from '@/utils/format';
+import { FormSection, TickerPicker } from './StrategyForm';
+import { AUTOMATION_MODES, automationHelp } from './strategyText';
+import './StrategyForm.scss';
+
+const SIZE_OPTIONS = [
+  { value: 'shares', label: 'Shares' },
+  { value: 'dollars', label: 'Dollars' },
+  { value: 'percent', label: '% of balance' },
+];
 
 const TensorFlowStrategyForm = ({ strategy, onSave, onTrain, onDeleteModel }) => {
   const [title, setTitle] = useState('');
@@ -13,18 +25,17 @@ const TensorFlowStrategyForm = ({ strategy, onSave, onTrain, onDeleteModel }) =>
   const [fromDate, setFromDate] = useState('2024-01-01');
   const [toDate, setToDate] = useState('2025-03-01');
   const [isTraining, setIsTraining] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [tradeAmount, setTradeAmount] = useState(1);
   const [useNotional, setUseNotional] = useState(false);
   const [useBalancePercent, setUseBalancePercent] = useState(false);
   const [automationMode, setAutomationMode] = useState('NotifyOnly');
-
   const isEditable = !strategy?.is_enabled;
 
   useEffect(() => {
     const init = async () => {
       const tickers = await fetchUserStocks();
-      setAvailableTickers(tickers);
-
+      setAvailableTickers(tickers || []);
       if (strategy) {
         setTitle(strategy.title || '');
         setSelectedTicker(strategy.training_ticker || '');
@@ -34,40 +45,24 @@ const TensorFlowStrategyForm = ({ strategy, onSave, onTrain, onDeleteModel }) =>
         setTradeAmount(strategy.trade_amount || 1);
         setUseNotional(strategy.use_notional ?? false);
         setUseBalancePercent(strategy.use_balance_percent ?? false);
-
         const tickersLinked = await fetchStrategyTickers(strategy.id);
-        setSelectedTickers(tickersLinked);
+        setSelectedTickers(Array.isArray(tickersLinked) ? tickersLinked : []);
       }
     };
     init();
   }, [strategy]);
 
-  const handleToggleNotional = (checked) => {
-    if (checked && useBalancePercent) {
-      toast.error('Cannot enable both Notional and Balance Percent.');
-      return;
-    }
-    setUseNotional(checked);
+  const sizeBy = useNotional ? 'dollars' : useBalancePercent ? 'percent' : 'shares';
+  const setSizeBy = (value) => {
+    setUseNotional(value === 'dollars');
+    setUseBalancePercent(value === 'percent');
   };
 
-  const handleToggleBalancePercent = (checked) => {
-    if (checked && useNotional) {
-      toast.error('Cannot enable both Balance Percent and Notional.');
-      return;
-    }
-    setUseBalancePercent(checked);
-  };
-
-  const handleSubmit = async () => {
-    if (!title.trim()) {
-      toast.error('Strategy title is required');
-      return;
-    }
-    if (!selectedTicker) {
-      toast.error('Please select a ticker');
-      return;
-    }
-
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return toast.error('Give the strategy a name');
+    if (!selectedTicker) return toast.error('Pick the ticker the model learns from');
+    setSaving(true);
     try {
       const saved = await onSave({
         title,
@@ -78,16 +73,16 @@ const TensorFlowStrategyForm = ({ strategy, onSave, onTrain, onDeleteModel }) =>
         trade_amount: tradeAmount,
         use_notional: useNotional,
         use_balance_percent: useBalancePercent,
-        strategy_type: "ml_tf"
+        strategy_type: 'ml_tf',
       });
-
       if (saved?.id && selectedTickers.length) {
         await setStrategyTickers(saved.id, selectedTickers);
       }
-
-      toast.success('TensorFlow strategy saved successfully!');
-    } catch (err) {
-      toast.error('Failed to save strategy');
+      toast.success(`${title} saved`);
+    } catch {
+      toast.error('The strategy was not saved, try again');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -95,141 +90,147 @@ const TensorFlowStrategyForm = ({ strategy, onSave, onTrain, onDeleteModel }) =>
     try {
       setIsTraining(true);
       await onTrain(strategy.id);
-      toast.success('Model trained successfully!');
-    } catch (err) {
-      toast.error('Training failed');
     } finally {
       setIsTraining(false);
     }
   };
 
   return (
-    <div className="strategy-form">
-      <h2>TensorFlow Strategy Settings</h2>
+    <Card
+      as="form"
+      className="editor"
+      onSubmit={handleSubmit}
+      title={strategy ? strategy.title : 'New model strategy'}
+      subtitle="Machine learning model (TensorFlow)"
+    >
       {strategy?.is_enabled && (
-        <p className="form-warning">
-          This strategy is currently running. Stop it before making changes.
-        </p>
+        <p className="editor__notice">This strategy is running. Stop it to change its settings.</p>
       )}
 
-      {strategy?.last_trained_at && (
-        <div className="model-status-card">
-          <div className="model-header">
-            <h3>Model Status</h3>
-            <span className="model-tag">Trained</span>
-          </div>
-          <div className="model-info">
-            Last trained: {new Date(strategy.last_trained_at).toLocaleString()}
-          </div>
-          <div className="model-actions">
-            <button onClick={() => onDeleteModel(strategy.id)}>Delete Model</button>
-          </div>
-        </div>
-      )}
-
-      <label>Title</label>
-      <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} disabled={!isEditable} />
-
-      <label>Training Ticker</label>
-      <select
-        value={selectedTicker}
-        onChange={(e) => setSelectedTicker(e.target.value)}
-        disabled={!isEditable}
-      >
-        <option value="">Select Ticker</option>
-        {availableTickers.map((ticker) => (
-          <option key={ticker} value={ticker}>{ticker}</option>
-        ))}
-      </select>
-
-      <label>Training Date Range</label>
-      <div className="input-group-row">
-        <div>
-          <label>From Date</label>
-          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} disabled={!isEditable} />
-        </div>
-        <div>
-          <label>To Date</label>
-          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} disabled={!isEditable} />
-        </div>
-      </div>
-
-      <label>Automation Mode</label>
-      <select
-        value={automationMode}
-        onChange={(e) => setAutomationMode(e.target.value)}
-        disabled={!isEditable}
-      >
-        {['Manual', 'NotifyOnly', 'SemiAuto', 'FullAuto'].map((mode) => (
-          <option key={mode} value={mode}>{mode}</option>
-        ))}
-      </select>
-
-      <label>Trade Amount</label>
-      <input
-        type="number"
-        value={tradeAmount}
-        onChange={(e) => setTradeAmount(Number(e.target.value))}
-        disabled={!isEditable}
-      />
-
-      <div className="checkbox-row">
-        <label className="custom-checkbox">
-          <input
-            type="checkbox"
-            checked={useNotional}
-            onChange={(e) => handleToggleNotional(e.target.checked)}
+      <FormSection step={1} title="Name and tickers">
+        <Field label="Name" htmlFor="tf-title">
+          <input id="tf-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} disabled={!isEditable} />
+        </Field>
+        <Field label="Tickers to trade" help="The trained model gives signals for each selected ticker.">
+          <TickerPicker
+            tickers={availableTickers}
+            selected={selectedTickers}
+            onChange={setSelectedTickers}
             disabled={!isEditable}
           />
-          <span className="checkmark" />
-          Use Notional
-        </label>
+        </Field>
+      </FormSection>
 
-        <label className="custom-checkbox">
-          <input
-            type="checkbox"
-            checked={useBalancePercent}
-            onChange={(e) => handleToggleBalancePercent(e.target.checked)}
-            disabled={!isEditable}
-          />
-          <span className="checkmark" />
-          Use % of Balance
-        </label>
-      </div>
-
-      <label>Apply to Tickers</label>
-      <div className="ticker-checkboxes">
-        {availableTickers.map((ticker) => (
-          <label key={ticker}>
-            <input
+      <FormSection
+        step={2}
+        title="Training data"
+        hint="The model learns from the daily prices of one ticker in this period. Train it again after you change the data."
+      >
+        <div className="form-grid form-grid--3">
+          <Field label="Learn from" htmlFor="tf-ticker">
+            <select
+              id="tf-ticker"
+              value={selectedTicker}
+              onChange={(e) => setSelectedTicker(e.target.value)}
               disabled={!isEditable}
-              type="checkbox"
-              checked={selectedTickers.includes(ticker)}
-              onChange={() => {
-                if (selectedTickers.includes(ticker)) {
-                  setSelectedTickers(selectedTickers.filter(t => t !== ticker));
-                } else {
-                  setSelectedTickers([...selectedTickers, ticker]);
-                }
-              }}
-            />
-            {ticker}
-          </label>
-        ))}
-      </div>
+            >
+              <option value="">Pick a ticker</option>
+              {availableTickers.map((ticker) => (
+                <option key={ticker} value={ticker}>
+                  {ticker}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="From" htmlFor="tf-from">
+            <input id="tf-from" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} disabled={!isEditable} />
+          </Field>
+          <Field label="To" htmlFor="tf-to">
+            <input id="tf-to" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} disabled={!isEditable} />
+          </Field>
+        </div>
 
-      <div className="button-group">
-        <button onClick={handleSubmit} disabled={!isEditable}>Save</button>
-        {isTraining && <LoaderSpinner className="loading-spinner" />}
         {strategy && (
-          <button onClick={handleTrain} disabled={!isEditable || isTraining} className="train-button">
-            {isTraining ? 'Training...' : 'Train'}
-          </button>
+          <div className="model-state">
+            {strategy.last_trained_at ? (
+              <StatusDot tone="positive">Trained {dateTime(strategy.last_trained_at)}</StatusDot>
+            ) : (
+              <StatusDot>Not trained yet</StatusDot>
+            )}
+            <div className="model-state__actions">
+              {strategy.last_trained_at && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => onDeleteModel(strategy.id)}
+                  disabled={!isEditable || isTraining}
+                >
+                  Delete model
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={handleTrain}
+                disabled={!isEditable || isTraining}
+              >
+                {isTraining ? 'Training…' : strategy.last_trained_at ? 'Train again' : 'Train model'}
+              </button>
+            </div>
+          </div>
         )}
-      </div>
+        {!strategy && <p className="field__help">Save the strategy first, then train its model.</p>}
+      </FormSection>
 
-      <StarIcon className="tensorflow-icon" />
-    </div>
+      <FormSection step={3} title="Order size and automation">
+        <div className="form-grid">
+          <Field label="Size of each order">
+            <Segmented
+              size="sm"
+              label="Size in"
+              value={sizeBy}
+              onChange={setSizeBy}
+              disabled={!isEditable}
+              options={SIZE_OPTIONS}
+            />
+            <div className="input-unit">
+              <input
+                aria-label="Size of each order"
+                type="number"
+                min="0"
+                step="any"
+                value={tradeAmount}
+                onChange={(e) => setTradeAmount(Number(e.target.value))}
+                disabled={!isEditable}
+              />
+              <span className="input-unit__text">
+                {sizeBy === 'shares' ? 'shares' : sizeBy === 'dollars' ? 'USD' : '%'}
+              </span>
+            </div>
+          </Field>
+          <Field label="Mode" htmlFor="tf-mode" help={automationHelp(automationMode)}>
+            <select
+              id="tf-mode"
+              value={automationMode}
+              onChange={(e) => setAutomationMode(e.target.value)}
+              disabled={!isEditable}
+            >
+              {AUTOMATION_MODES.map((mode) => (
+                <option key={mode.value} value={mode.value}>
+                  {mode.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </FormSection>
+
+      <div className="editor__actions">
+        <button type="submit" className="btn btn--primary" disabled={!isEditable || saving}>
+          {saving ? 'Saving…' : strategy ? 'Save changes' : 'Create strategy'}
+        </button>
+      </div>
+    </Card>
   );
 };
 

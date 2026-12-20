@@ -1,85 +1,94 @@
 import { useState } from 'react';
-import OverviewCard from './OverviewCard';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import SignalMark from '@/components/ui/SignalMark';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import TelephoneIcon from '@/assets/svg/telephone.svg?react';
-import './DashboardOverview.scss';
+import { dateTime } from '@/utils/format';
 
-const ITEMS_PER_PAGE = 4;
+const PAGE_SIZE = 5;
+const TITLE = 'Recent signals';
 
 const RecentSignals = ({ signals = [], loading }) => {
   const [page, setPage] = useState(1);
 
   if (loading) {
     return (
-      <OverviewCard title="Recent Signals">
+      <Card title={TITLE}>
         <SkeletonBlock rows={4} />
-      </OverviewCard>
+      </Card>
     );
   }
 
-  const items = Array.isArray(signals) && signals.length > 0 ? signals : [];
-  const totalPages = Math.ceil(items.length / ITEMS_PER_PAGE);
-  const paginated = items.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
-
+  const items = Array.isArray(signals) ? signals : [];
   if (items.length === 0) {
     return (
-      <OverviewCard title="Recent Signals">
-        <div className="empty-orders empty-strategies">
-          <TelephoneIcon className="empty-svg empty-svg-fill" />
-          <div className="empty-block">
-            <p className="empty-text">No recent signals</p>
-            <p className="empty-subtext">Signals will appear here when your strategies generate them.</p>
-          </div>
-        </div>
-      </OverviewCard>
+      <Card title={TITLE}>
+        <EmptyState doodle={TelephoneIcon} title="No signals yet" compact>
+          When a running strategy sees its buy or sell rules met, the signal shows up here.
+        </EmptyState>
+      </Card>
     );
   }
 
+  const pages = Math.ceil(items.length / PAGE_SIZE);
+  const shown = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
-    <OverviewCard title="Recent Signals">
+    <Card
+      title={TITLE}
+      actions={
+        pages > 1 && (
+          <div className="pager">
+            <span className="pager__text num">
+              {page} of {pages}
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setPage((p) => p - 1)}
+              disabled={page === 1}
+              aria-label="Newer signals"
+            >
+              <ChevronLeft aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setPage((p) => p + 1)}
+              disabled={page === pages}
+              aria-label="Older signals"
+            >
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </div>
+        )
+      }
+    >
       <table className="table">
         <thead>
           <tr>
-            <th>Ticker</th>
-            <th>Action</th>
-            <th>Strategy</th>
             <th>Time</th>
+            <th>Ticker</th>
+            <th>Signal</th>
+            <th>Strategy</th>
           </tr>
         </thead>
         <tbody>
-          {paginated.map((signal, index) => (
-            <tr key={index}>
-              <td>{signal.ticker || "—"}</td>
+          {shown.map((signal, index) => (
+            <tr key={`${signal.created_at}-${signal.ticker}-${index}`}>
+              <td className="muted tnum">{dateTime(signal.created_at)}</td>
+              <td className="ticker">{signal.ticker || '—'}</td>
               <td>
-                <span className={`signal-tag ${signal.action?.toLowerCase() || 'hold'}`}>
-                  {signal.action?.toUpperCase() || "—"}
-                </span>
+                <SignalMark action={signal.action} />
               </td>
-              <td>{signal.strategy_title || "—"}</td>
-              <td>
-                {signal.created_at
-                  ? new Date(signal.created_at).toLocaleString()
-                  : "—"}
-              </td>
+              <td className="secondary">{signal.strategy_title || '—'}</td>
             </tr>
           ))}
         </tbody>
       </table>
-
-      {totalPages > 1 && (
-        <div className="pagination-controls">
-          {Array.from({ length: totalPages }, (_, i) => (
-            <button
-              key={i}
-              onClick={() => setPage(i + 1)}
-              className={`page-btn ${page === i + 1 ? 'active' : ''}`}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
-      )}
-    </OverviewCard>
+    </Card>
   );
 };
 

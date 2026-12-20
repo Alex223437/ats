@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import StrategyForm from '../../components/StrategyComponent/StrategyForm';
 import StrategySidebar from '../../components/AsideComponent/AsideStrategy';
-import ManageStrategies from '../../components/StrategyComponent/ManageStrategies';
-import ActiveStrategies from '../../components/StrategyComponent/ActiveStrategies';
+import StrategyDetails from '../../components/StrategyComponent/StrategyDetails';
+import PageHeader from '@/components/ui/PageHeader';
 import StrategyLogModal from '../../components/StrategyComponent/StrategyLogModal';
 import TensorFlowStrategyForm from '../../components/StrategyComponent/TensorFlowForm';
 import useStrategyApi from '@/hooks/useStrategyApi';
@@ -23,13 +23,11 @@ const StrategyPage = () => {
     enableStrategy,
     disableStrategy,
     setStrategyTickers,
-    fetchStrategyTickers,
     loading,
     strategies,
     refreshStrategies,
     trainStrategyModel,
     deleteTrainedModel,
-    fetchModelInfo
   } = useStrategyApi();
 
   const { fetchStrategyLogs } = useStrategyLogs();
@@ -67,9 +65,9 @@ const StrategyPage = () => {
       await deleteStrategy(strategyId);
       setSelectedStrategy(null);
       await refreshStrategies();
-      toast.success('Strategy deleted successfully!');
-    } catch (err) {
-      toast.error('Failed to delete strategy');
+      toast.success('Strategy deleted');
+    } catch {
+      toast.error('Could not delete the strategy');
     }
   };
 
@@ -88,7 +86,7 @@ const StrategyPage = () => {
     const strategy = strategies.find((s) => s.id === strategyId);
 
     if (!logs || logs.length === 0) {
-      toast.error('No logs found for this strategy');
+      toast('This strategy has not recorded any signal yet');
       return;
     }
 
@@ -99,9 +97,9 @@ const StrategyPage = () => {
     try {
       await trainStrategyModel(selectedStrategy.id);
       await refreshStrategies();
-      toast.success('Model trained successfully!');
-    } catch (err) {
-      toast.error('Training failed');
+      toast.success('Model trained');
+    } catch {
+      toast.error('Training failed, check the training data');
     }
   };
 
@@ -109,22 +107,26 @@ const StrategyPage = () => {
     try {
       await deleteTrainedModel(selectedStrategy.id);
       await refreshStrategies();
-      toast.success('Model deleted successfully!');
-    } catch (err) {
-      toast.error('Failed to delete model');
+      toast.success('Model deleted');
+    } catch {
+      toast.error('Could not delete the model');
     }
   };
 
   return (
-    <>
-      <StrategySidebar
-        strategies={strategies}
-        onSelect={setSelectedStrategy}
-        onCreate={() => setSelectedStrategy(null)}
-        selectedStrategy={selectedStrategy}
-        loading={loading.fetch}
+    <div className="page">
+      <PageHeader
+        title="Strategies"
+        description="A strategy watches your tickers and acts when its rules are met. Build one here, test it on the Backtest page, then start it."
       />
-      <div className="strategy-grid">
+      <div className="strategies">
+        <StrategySidebar
+          strategies={strategies}
+          onSelect={setSelectedStrategy}
+          onCreate={() => setSelectedStrategy(null)}
+          selectedStrategy={selectedStrategy}
+          loading={loading.fetch}
+        />
         {selectedStrategy?.strategy_type === 'ml_tf' ? (
           <TensorFlowStrategyForm
             strategy={selectedStrategy}
@@ -142,17 +144,14 @@ const StrategyPage = () => {
             loading={loading.create || loading.update || loading.fetch}
           />
         )}
-        <ManageStrategies
-          strategies={strategies}
-          onStart={handleStart}
-          onStop={handleStop}
-          loading={loading.fetch}
-        />
-        <ActiveStrategies
-          strategies={strategies}
-          onStop={handleStop}
-          onViewLogs={handleViewLogs}
-        />
+        <aside className="strategies__details">
+          <StrategyDetails
+            strategy={selectedStrategy}
+            onStart={handleStart}
+            onStop={handleStop}
+            onViewLogs={handleViewLogs}
+          />
+        </aside>
       </div>
       <StrategyLogModal
         isOpen={logsModal.open}
@@ -160,7 +159,7 @@ const StrategyPage = () => {
         logs={logsModal.logs}
         strategyTitle={logsModal.title}
       />
-    </>
+    </div>
   );
 };
 

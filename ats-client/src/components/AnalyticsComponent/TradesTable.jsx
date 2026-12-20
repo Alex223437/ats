@@ -1,60 +1,58 @@
-import React from "react";
-import SkeletonBlock from "@/components/LoadingComponents/SkeletonBlock/SkeletonBlock";
-import CircleIcon from "@/assets/svg/circle.svg?react";
-import "./TradesTable.scss";
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import SignalMark from '@/components/ui/SignalMark';
+import StatusDot from '@/components/ui/StatusDot';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import CircleIcon from '@/assets/svg/circle.svg?react';
+import { dateTime, label, money, number } from '@/utils/format';
+
+const statusTone = (status) =>
+  status === 'filled' || status === 'executed' ? 'positive' : status === 'rejected' || status === 'failed' ? 'negative' : 'neutral';
 
 export default function TradesTable({ trades = [], loading = false }) {
   const hasData = Array.isArray(trades) && trades.length > 0;
-
   return (
-    <div className="trades-table">
-      <h3 className="trades-table__title">Trades Table</h3>
-
+    <Card title="Trades" subtitle={hasData ? `${trades.length} trades match the filters` : undefined}>
       {loading ? (
         <SkeletonBlock rows={5} />
       ) : !hasData ? (
-        <div className="empty-chart">
-          <p>No trades available for selected filters.</p>
-          <CircleIcon className="empty-icon empty-icon-empty" />
-        </div>
+        <EmptyState doodle={CircleIcon} title="No trades match" compact>
+          Trades of your strategies and your own orders show up here once they happen.
+        </EmptyState>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Ticker</th>
-              <th>Action</th>
-              <th>Price</th>
-              <th>Qty</th>
-              <th>Result</th>
-              <th>Strategy</th>
-              <th>Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {trades.map((trade, index) => (
-              <tr key={trade.id}>
-                <td>{index + 1}</td>
-                <td>{trade.symbol}</td>
-                <td>
-                  <span
-                    className={`badge ${
-                      trade.action === "buy" ? "buy" : "sell"
-                    }`}
-                  >
-                    {trade.action.toUpperCase()}
-                  </span>
-                </td>
-                <td>{trade.price}</td>
-                <td>{trade.quantity}</td>
-                <td>{trade.status || "—"}</td>
-                <td>{trade.strategy_title || "—"}</td>
-                <td>{new Date(trade.timestamp).toLocaleString()}</td>
+        <div className="table-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Ticker</th>
+                <th>Side</th>
+                <th className="num">Price</th>
+                <th className="num">Shares</th>
+                <th>Status</th>
+                <th>Strategy</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {trades.map((trade, index) => (
+                <tr key={trade.id ?? index}>
+                  <td className="muted tnum">{dateTime(trade.timestamp)}</td>
+                  <td className="ticker">{trade.symbol}</td>
+                  <td>
+                    <SignalMark action={trade.action} />
+                  </td>
+                  <td className="num">{money(trade.price)}</td>
+                  <td className="num">{number(trade.quantity, 0)}</td>
+                  <td>
+                    <StatusDot tone={statusTone(trade.status)}>{label(trade.status)}</StatusDot>
+                  </td>
+                  <td className="secondary">{trade.strategy_title || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </div>
+    </Card>
   );
 }

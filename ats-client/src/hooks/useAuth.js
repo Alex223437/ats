@@ -34,7 +34,7 @@ export const useAuth = () => {
   const getCurrentUser = useCallback(async () => {
     try {
       return await request({ url: '/users/me' });
-    } catch (err) {
+    } catch {
       return null;
     }
   }, [request]);

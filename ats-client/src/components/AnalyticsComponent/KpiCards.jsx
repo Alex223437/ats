@@ -1,26 +1,53 @@
-import React from "react";
-import "./KpiCards.scss";
+import Hint from '@/components/ui/Hint';
+import { isNumber, number, percent, tone } from '@/utils/format';
+import './KpiCards.scss';
 
-const KpiCards = ({ data }) => {
+/** The five figures of a result in one strip, each with a plain explanation. */
+const KpiCards = ({ data, loading }) => {
+  const drawdown = isNumber(data?.max_drawdown) ? -Math.abs(Number(data.max_drawdown)) : null;
   const cards = [
-    { label: "Total PnL", value: `${data?.total_pnl?.toFixed(2) ?? "—"}%`, prefix: data?.total_pnl > 0 ? "+" : "" },
-    { label: "Win Rate", value: `${data?.win_rate?.toFixed(0) ?? "—"}%` },
-    { label: "Avg. Pott", value: `${data?.average_pnl?.toFixed(2) ?? "—"}` },
-    { label: "Max Drawdown", value: `${data?.max_drawdown?.toFixed(2) ?? "—"}`, negative: true },
-    { label: "Sharpe Ratio", value: `${data?.sharpe_ratio?.toFixed(2) ?? "—"}` },
+    {
+      label: 'Total return',
+      value: percent(data?.total_pnl, { signed: true }),
+      tone: tone(data?.total_pnl),
+      hint: 'Profit or loss over the whole period, in percent.',
+    },
+    {
+      label: 'Win rate',
+      value: percent(data?.win_rate, { digits: 0 }),
+      hint: 'Share of trades that ended with a profit.',
+    },
+    {
+      label: 'Average trade',
+      value: percent(data?.average_pnl, { signed: true }),
+      tone: tone(data?.average_pnl),
+      hint: 'The result of one trade on average.',
+    },
+    {
+      label: 'Max drawdown',
+      value: percent(drawdown),
+      tone: drawdown ? 'negative' : '',
+      hint: 'The deepest fall from a previous high: the worst loss you would have had to sit through.',
+    },
+    {
+      label: 'Sharpe ratio',
+      value: number(data?.sharpe_ratio, 2),
+      hint: 'Return per unit of risk. Above 1 is good, above 2 very good, below 0 the strategy lost money.',
+    },
   ];
 
   return (
-    <div className="kpi-cards">
-      {cards.map((card, idx) => (
-        <div className="kpi-card" key={idx}>
-          <div className="kpi-card__label">{card.label}</div>
-          <div className={`kpi-card__value ${card.negative ? "negative" : ""}`}>
-            {card.prefix ?? ""}{card.value}
-          </div>
+    <dl className={`stats${loading ? ' is-loading' : ''}`}>
+      {cards.map((card) => (
+        <div className="stats__cell" key={card.label}>
+          <dt className="stats__label">
+            {card.label}
+            <Hint>{card.hint}</Hint>
+          </dt>
+          <dd className={`stats__value num ${card.tone || ''}`}>{loading ? '…' : card.value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 };
 

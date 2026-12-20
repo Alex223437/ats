@@ -1,122 +1,117 @@
-import React, { useEffect, useState } from 'react';
-import AsideLayout from './AsideLayout';
+import { useMemo, useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import { addUserStock, removeUserStock } from '@/services/stockService';
 import allTickers from '@/data/tickers.json';
-import { toast } from 'react-hot-toast';
-import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
-import useApiRequest from '@/hooks/useApiRequest';
+import Card from '@/components/ui/Card';
+import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import './AsideLayout.scss';
 
-const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock }) => {
-  const [isFormOpen, setIsFormOpen] = useState(false);
+const names = new Map(allTickers.map((t) => [t.ticker, t.name]));
+
+/** The watchlist: tickers the dashboard, the strategies and the backtests work with. */
+const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, loading }) => {
   const [newStock, setNewStock] = useState('');
-  const [suggestions, setSuggestions] = useState([]);
 
-  const { data, loading, error, request } = useApiRequest();
+  const suggestions = useMemo(() => {
+    const value = newStock.trim().toUpperCase();
+    if (value.length < 1 || names.get(value)) return [];
+    return allTickers.filter((t) => t.ticker.startsWith(value)).slice(0, 8);
+  }, [newStock]);
 
-  useEffect(() => {
-    request({ method: 'GET', url: '/users/me/stocks' })
-      .then((res) => setStocks(res.stocks || []))
-      .catch(() => toast.error('Failed to load tickers'));
-  }, []);
-
-  const toggleForm = () => {
-    setIsFormOpen(!isFormOpen);
-    setNewStock('');
-    setSuggestions([]);
-  };
-
-  const handleAddStock = async (e) => {
-    e.preventDefault();
-    const ticker = newStock.toUpperCase().trim();
+  const addStock = async (raw) => {
+    const ticker = raw.toUpperCase().trim();
     if (!ticker) return;
-
-    if (stocks.includes(ticker)) return toast.error(`Ticker ${ticker} already added.`);
-    if (!allTickers.find((t) => t.ticker === ticker)) return toast.error(`Ticker ${ticker} not found.`);
-
+    if (stocks.includes(ticker)) return toast.error(`${ticker} is already in your watchlist`);
+    if (!names.has(ticker)) return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
     try {
       await addUserStock(ticker);
       setStocks((prev) => [...prev, ticker]);
+      if (!selectedStock) setSelectedStock(ticker);
       setNewStock('');
-      setIsFormOpen(false);
-      toast.success(`Ticker ${ticker} added!`);
+      toast.success(`${ticker} added to your watchlist`);
     } catch {
-      toast.error('Error adding ticker');
+      toast.error(`Could not add ${ticker}`);
     }
   };
 
-  const handleRemoveStock = async (ticker) => {
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    addStock(newStock);
+  };
+
+  const handleRemove = async (ticker) => {
     await removeUserStock(ticker);
     setStocks((prev) => prev.filter((t) => t !== ticker));
-    toast.success(`Ticker ${ticker} removed.`);
-  };
-
-  const handleInputChange = (e) => {
-    const value = e.target.value.toUpperCase();
-    setNewStock(value);
-    if (value.length >= 2) {
-      const filtered = allTickers.filter((t) => t.ticker.startsWith(value)).slice(0, 10);
-      setSuggestions(filtered);
-    } else {
-      setSuggestions([]);
-    }
-  };
-
-  const selectSuggestion = (ticker) => {
-    setNewStock(ticker);
-    setSuggestions([]);
+    if (selectedStock === ticker) setSelectedStock(stocks.find((t) => t !== ticker) || '');
+    toast.success(`${ticker} removed from your watchlist`);
   };
 
   return (
-    <AsideLayout title="Stocks">
+    <Card
+      className="watchlist"
+      title="Watchlist"
+      hint="Tickers you follow. The chart, the market overview and your strategies use them."
+    >
       {loading ? (
-        <div className="loader-wrapper">
-          <LoaderSpinner />
-          <p style={{ marginTop: '10px', color: '#94a3b8' }}>Loading your tickers...</p>
-        </div>
+        <SkeletonBlock rows={4} />
+      ) : stocks.length === 0 ? (
+        <p className="watchlist__empty">Add a ticker, for example SPY for the S&amp;P 500 or AAPL for Apple.</p>
       ) : (
-        <>
-          <ul className="aside__list">
-            {stocks.map((stock, index) => (
-              <li
-                key={index}
-                className={`aside__list-item ${selectedStock === stock ? 'active' : ''}`}
+        <ul className="watchlist__list">
+          {stocks.map((stock) => (
+            <li key={stock} className={`watchlist__row${selectedStock === stock ? ' is-selected' : ''}`}>
+              <button
+                type="button"
+                className="watchlist__select"
                 onClick={() => setSelectedStock(stock)}
+                aria-pressed={selectedStock === stock}
               >
-                <span>{stock}</span>
-                <button className="aside__delete" onClick={() => handleRemoveStock(stock)}>x</button>
+                <span className="ticker">{stock}</span>
+                <span className="watchlist__name">{names.get(stock) || ''}</span>
+              </button>
+              <button
+                type="button"
+                className="icon-btn watchlist__remove"
+                onClick={() => handleRemove(stock)}
+                aria-label={`Remove ${stock} from the watchlist`}
+                title="Remove"
+              >
+                <X aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form className="watchlist__form" onSubmit={handleSubmit} autoComplete="off">
+        <label htmlFor="watchlist-add" className="visually-hidden">
+          Add a ticker
+        </label>
+        <input
+          id="watchlist-add"
+          type="text"
+          placeholder="Add ticker"
+          value={newStock}
+          onChange={(e) => setNewStock(e.target.value.toUpperCase())}
+        />
+        <button type="submit" className="btn btn--secondary" aria-label="Add ticker" disabled={!newStock.trim()}>
+          <Plus aria-hidden="true" />
+        </button>
+        {suggestions.length > 0 && (
+          <ul className="watchlist__suggestions" role="listbox">
+            {suggestions.map((s) => (
+              <li key={s.ticker}>
+                <button type="button" onClick={() => addStock(s.ticker)}>
+                  <span className="ticker">{s.ticker}</span>
+                  <span className="watchlist__name">{s.name}</span>
+                </button>
               </li>
             ))}
           </ul>
-
-          <button className="aside__btn" onClick={toggleForm}>
-            {isFormOpen ? '×' : '+'}
-          </button>
-
-          {isFormOpen && (
-            <form className="aside__form" onSubmit={handleAddStock}>
-              <input
-                type="text"
-                placeholder="Enter ticker"
-                value={newStock}
-                onChange={handleInputChange}
-                autoComplete="off"
-              />
-              <button className="aside__form__submit" type="submit">Add</button>
-
-              {suggestions.length > 0 && (
-                <ul className="suggestions-list">
-                  {suggestions.map((s) => (
-                    <li key={s.ticker} onClick={() => selectSuggestion(s.ticker)}>
-                      <strong>{s.ticker}</strong> — {s.name}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </form>
-          )}
-        </>
-      )}
-    </AsideLayout>
+        )}
+      </form>
+    </Card>
   );
 };
 

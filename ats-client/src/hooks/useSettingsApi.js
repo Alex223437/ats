@@ -46,6 +46,7 @@ const useSettingsApi = () => {
     userSettings,
     loadingUser,
     errorUser,
+    updatingUser,
 
     fetchNotifications: () => fetchNotifications({ method: 'get', url: '/settings/notifications' }),
     updateNotifications: (data) =>
