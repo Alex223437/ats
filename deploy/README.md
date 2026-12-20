@@ -30,6 +30,7 @@ internet ──HTTPS──> nginx (hostitel)
 | `nginx/ats-demo.olrosa.com.conf` | varianta pod cestou sdíleného hostitele (nepoužívá se) |
 | `deploy.sh` | aktualizace: git pull, build a restart API, build frontendu |
 | `forward.sh` | forward test: denní záznam signálů zmrazených strategií do repozitáře ats-forward (cron) |
+| `mirror.sh` | zrcadlo strategie gboost na vlastním paper účtu Alpaca: příkazy na otevírací aukci před otevřením, záznam do repozitáře ats-forward (cron) |
 
 Kde je aplikace publikována, určují dvě hodnoty v `deploy/.env`:
 
@@ -101,3 +102,34 @@ Záznamy jdou do soukromého repozitáře
   (`catch_up` v záznamu). Kontrola řetězce:
   `docker compose -f deploy/docker-compose.yml --profile forward run --rm forward
   python -m lab.forward verify --registry /forward/<zmrazení> --journal /forward/journal`.
+
+## Zrcadlo na paper účtu
+
+Strategie gboost ze zmrazení se každý obchodní den před otevřením obchoduje na vlastním
+paper účtu Alpaca (`python -m lab.mirror`, viz `server/lab/README.md`); záznamy jdou do
+`mirror/` v repozitáři ats-forward vedle záznamů forward testu.
+
+- Účet: samostatný paper účet Alpaca, prázdný, jen pro zrcadlo. Klíče do `deploy/.env`
+  (`MIRROR_ALPACA_API_KEY`, `MIRROR_ALPACA_API_SECRET`), bez výpisu na obrazovku:
+  ```bash
+  cd /opt/ats/deploy && read -rsp 'Key ID: ' K && echo && read -rsp 'Secret: ' S && echo \
+    && printf '\nMIRROR_ALPACA_API_KEY=%s\nMIRROR_ALPACA_API_SECRET=%s\n' "$K" "$S" >> .env \
+    && unset K S && chmod 600 .env
+  ```
+- Připnutý image (`MIRROR_IMAGE`, např. `ats-mirror:2026-12-20`, štítek image serveru
+  z nasazení se zrcadlem): pravidla velikosti a příkazů se během testu nemění.
+- Kontrola účtu bez obchodování:
+  `docker compose -f deploy/docker-compose.yml --profile mirror run --rm mirror
+  python -m lab.mirror check --registry /forward/<zmrazení> --journal /forward/journal
+  --mirror /forward/mirror`.
+- Cron (UTC). Příkazy na otevírací aukci Alpaca přijímá do 9:28 ET; 12:45 UTC je 7:45 ET
+  v zimě a 8:45 ET v létě. Druhý běh je pojistka: po úspěšném prvním nedělá nic, po
+  neúspěšném dokončí práci (už odeslané příkazy najde podle klientského ID):
+  ```
+  45 12 * * 1-5 /opt/ats/deploy/mirror.sh >> /var/log/ats-mirror.log 2>&1
+  15 13 * * 1-5 /opt/ats/deploy/mirror.sh >> /var/log/ats-mirror.log 2>&1
+  ```
+- `forward.sh` a `mirror.sh` se střídají přes zámek `/run/lock/ats-forward.lock`
+  (oba commitují do stejného klonu). Neúspěšný `git pull` běh nezastaví (záznamy se
+  zapíšou do lokálního klonu) a commity, které nešly pushnout, odešle další běh.
+  `mirror.sh --dry-run` naplánuje příkazy a nic nepošle ani nezapíše.
