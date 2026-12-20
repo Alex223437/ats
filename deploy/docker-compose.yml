@@ -43,6 +43,17 @@ services:
     # The host also runs other services: cap the API (TensorFlow is memory hungry).
     mem_limit: 1536m
 
+  # Forward test (lab.forward), started by deploy/forward.sh from cron after the US
+  # close; never by "up" (profile). A pinned image (FORWARD_IMAGE): deploying a newer
+  # API does not change the code or libraries the frozen strategies run with.
+  forward:
+    image: ${FORWARD_IMAGE:-ats-forward:unset}
+    profiles: ["forward"]
+    env_file: .env
+    volumes:
+      - ${FORWARD_DIR:-/opt/ats-forward}:/forward
+    mem_limit: 1536m
+
 volumes:
   pgdata:
   labcache:

@@ -1,4 +1,8 @@
-FROM python:3.11-slim
+# The base image is pinned by digest: a floating tag rebuilt the whole dependency layer
+# whenever Docker Hub updated it (unplanned 3 GB rebuilds, unreproducible images).
+# Updating it is a commit like any other dependency change (deploy.sh then checks the
+# disk space for a full rebuild).
+FROM python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

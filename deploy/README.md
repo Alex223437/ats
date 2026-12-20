@@ -29,6 +29,7 @@ internet ──HTTPS──> nginx (hostitel)
 | `nginx/ats-demo-redirect.conf` | přesměrování starých odkazů `demo.olrosa.com/ats/…` |
 | `nginx/ats-demo.olrosa.com.conf` | varianta pod cestou sdíleného hostitele (nepoužívá se) |
 | `deploy.sh` | aktualizace: git pull, build a restart API, build frontendu |
+| `forward.sh` | forward test: denní záznam signálů zmrazených strategií do repozitáře ats-forward (cron) |
 
 Kde je aplikace publikována, určují dvě hodnoty v `deploy/.env`:
 
@@ -70,6 +71,33 @@ Před sestavením `deploy.sh` kontroluje volné místo. Změna závislostí
 (`server/requirements.lock`, `server/Dockerfile`) znamená celý nový image vedle běžícího
 (~5 GB s TensorFlow): skript smaže zastaralou cache sestavení a vyžaduje `MIN_FREE_GB`
 (výchozí 6 GB). Změna jen v kódu přestaví poslední vrstvu a stačí 1 GB. Když místo
-nestačí, skončí dřív, než cokoli změní na běžící verzi.
+nestačí, skončí dřív, než cokoli změní na běžící verzi. Základní image je ve
+`Dockerfile` připnutý digestem: plovoucí tag `python:3.11-slim` při každé aktualizaci na
+Docker Hubu nečekaně přestavěl celou vrstvu závislostí (~3 GB), což kontrola místa
+neviděla.
 
 Logy: `docker compose -f /opt/ats/deploy/docker-compose.yml logs -f server`.
+
+## Forward test
+
+Zmrazené strategie (`python -m lab.freeze`, viz `server/lab/README.md`) počítají
+každý obchodní den po zavření trhu pozice na další otevření (`python -m lab.forward`).
+Záznamy jdou do soukromého repozitáře
+[Alex223437/ats-forward](https://github.com/Alex223437/ats-forward): commit je vnější
+časové razítko a řetězec hashů v záznamech odhalí dodatečnou změnu.
+
+- Klon `/opt/ats-forward`; server do něj pushuje deploy klíčem
+  `/root/.ssh/ats_forward_deploy` (zápis jen do tohoto repozitáře), host klíč GitHubu
+  je připnutý v `/root/.ssh/known_hosts_github`.
+- Strategie běží v připnutém image (`FORWARD_IMAGE` v `deploy/.env`, např.
+  `ats-forward:2026-12-21`): nasazení novějšího API na ně nemá vliv. Načtení zmrazené
+  strategie navíc odmítne jiný kód signálů nebo jiné verze knihoven.
+- `FORWARD_REGISTRY` je cesta ke zmrazení v klonu (např. `frozen/2026-12-18`).
+- Cron (UTC, po zavření trhu i v letním čase; svátky řeší kalendář burzy):
+  ```
+  35 22 * * 1-5 /opt/ats/deploy/forward.sh >> /var/log/ats-forward.log 2>&1
+  ```
+- Vynechané dny se při dalším běhu dopočítají postupně, každý jen z barů do svého data
+  (`catch_up` v záznamu). Kontrola řetězce:
+  `docker compose -f deploy/docker-compose.yml --profile forward run --rm forward
+  python -m lab.forward verify --registry /forward/<zmrazení> --journal /forward/journal`.

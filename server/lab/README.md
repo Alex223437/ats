@@ -34,6 +34,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.models` | strategie za jedním rozhraním: buy-and-hold, pravidla technické analýzy (SMA crossover, time-series momentum, RSI), logistická regrese, gradient boosting | hotovo |
 | `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
+| `lab.forward` | forward test: denní pozice zmrazených strategií po zavření trhu, záznamy s řetězcem hashů, dopočet vynechaných dnů; CLI `python -m lab.forward run / verify` | hotovo |
 | `lab.stats` | statistické testy a korekce na vícenásobné porovnávání | plán |
 
 ## Kanonický formát barů
@@ -253,3 +254,23 @@ REQUIRE_TENSORFLOW=1 pytest
 - Testy: zmrazená a načtená strategie dává stejné signály (u modelů i stejné
   pravděpodobnosti) jako natrénovaná; změněný soubor, jiné definice příznaků, jiný kód
   signálů a jiné verze knihoven se odmítnou; CLI zmrazí výběr zprávy a ověří ho.
+
+## Forward test (`lab.forward`, `python -m lab.forward`)
+
+- Každý obchodní den D, jakmile je denní bar konečný (45 min po zavření podle kalendáře
+  burzy Alpaca, včetně zkrácených dnů), se ze zmrazených strategií a posledních 500
+  barů do D spočítají pozice na otevření následujícího obchodního dne.
+- Záznam `journal/<rok>/<D>.json`: pozice všech strategií a instrumentů,
+  pravděpodobnosti naučených modelů, poslední bar a otisk barů každého instrumentu,
+  registr (název, SHA-256), otisk kódu signálů, image a `prev_sha256` – SHA-256
+  předchozího záznamu (první ukazuje na `registry.json`). Změna nebo odstranění
+  kteréhokoli záznamu přeruší řetězec (`verify`).
+- Záznam se nikdy nepřepíše. Vynechané dny se dopočítají postupně, každý jen z barů do
+  svého data; záznam zapsaný až po otevření, pro které je určen, má `catch_up: true`
+  (nešlo by podle něj obchodovat).
+- Den bez baru některého instrumentu se odmítne a zůstane na další běh.
+- Vyhodnocení (engine nad zaznamenanými pozicemi) je oddělené a dá se opakovat.
+- Testy: záznamy obsahují signály zmrazených strategií z barů do svého dne, tvoří
+  řetězec, dopočet vynechaných dnů, odmítnutí dne bez dat, zákaz přepsání, změna
+  i odstranění záznamu se odhalí; kalendář převádí časy burzy do UTC i v letním čase
+  a u zkráceného dne.
