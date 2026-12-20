@@ -24,7 +24,8 @@ training history (loss and stopping loss per epoch and seed). Networks are train
 fresh process each (``ISOLATED_FAMILIES``): TensorFlow keeps part of the memory of every
 network it has trained, so a single process would grow with every fit.
 
-Rules (buy-and-hold, SMA crossover) are evaluated on the same period as references.
+Rules (``models.rules()``: buy-and-hold, SMA crossover, time-series momentum, RSI
+reversion) are evaluated on the same period as references.
 Entry threshold and short side only change how probabilities map to positions, so one
 fit serves all their combinations.
 """
@@ -129,7 +130,7 @@ def _ts(value: pd.Timestamp | str) -> pd.Timestamp:
     return ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
 
 
-def _end_of_day(value: pd.Timestamp | str) -> pd.Timestamp:
+def end_of_day(value: pd.Timestamp | str) -> pd.Timestamp:
     """A plain date means the whole day (bars are stamped at the session start in UTC)."""
     ts = _ts(value)
     return ts + pd.Timedelta(days=1) - pd.Timedelta(microseconds=1) if ts == ts.normalize() else ts
@@ -217,14 +218,14 @@ def run_tuning(
     Families in ``isolated`` are fitted in a spawned process, which imports the main
     module again: a script calling this needs ``if __name__ == "__main__":``.
     """
-    train_end, valid_end = _end_of_day(train_end), _end_of_day(valid_end)
+    train_end, valid_end = end_of_day(train_end), end_of_day(valid_end)
     if not train_end < valid_end:
         raise ValueError("train_end must be before valid_end")
     bars_by_symbol = {s: b.loc[b.index <= valid_end] for s, b in bars_by_symbol.items()}
     execution = ExecutionConfig(costs=costs)
 
     references, returns = [], {}
-    for rule in (models.BuyAndHold(), models.SmaCrossover(50, 200)):
+    for rule in models.rules():
         signals = {s: rule.signal(b) for s, b in bars_by_symbol.items()}
         e = evaluate_signals(bars_by_symbol, signals, train_end, valid_end, execution)
         references.append(
@@ -315,6 +316,7 @@ __all__ = [
     "ISOLATED_FAMILIES",
     "Trial",
     "code_fingerprint",
+    "end_of_day",
     "evaluate_signals",
     "fit_candidate",
     "run_tuning",

@@ -164,7 +164,9 @@ def test_cli_writes_strict_json(market, tmp_path, monkeypatch, capsys):
     assert report["returns_file"]["name"] == parquet.name
     assert report["returns_file"]["sha256"] == hashlib.sha256(parquet.read_bytes()).hexdigest()[:16]
     returns = pd.read_parquet(parquet)
-    assert list(returns.columns)[2:] == [t["label"] for t in report["trials"]]
+    assert list(returns.columns)[len(report["references"]) :] == [
+        t["label"] for t in report["trials"]
+    ]
     assert returns.shape == (report["returns_file"]["rows"], report["returns_file"]["columns"])
 
     tune.main([*arguments, "--families", "logreg", "--out", str(tmp_path / "logreg.json")])

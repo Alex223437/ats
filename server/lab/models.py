@@ -32,7 +32,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .data import validate_bars
-from .features import DEFAULT_FEATURES, compute_features, feature_set_fingerprint
+from .features import DEFAULT_FEATURES, compute_features, feature_set_fingerprint, rsi
 from .labels import training_set
 
 
@@ -83,6 +83,60 @@ class SmaCrossover(Strategy):
 
     def describe(self) -> dict[str, Any]:
         return {**super().describe(), "fast": self.fast, "slow": self.slow}
+
+
+class TimeSeriesMomentum(Strategy):
+    """Long while the close is above its value ``lookback`` bars earlier.
+
+    Time-series momentum (Moskowitz, Ooi and Pedersen, 2012): the sign of an
+    instrument's own past 12-month return predicts its next month. The close is adjusted
+    for splits and dividends, so the comparison is on total return. Long-only like the
+    other rules; flat until ``lookback`` bars of history exist.
+    """
+
+    def __init__(self, lookback: int = 252):
+        if lookback < 1:
+            raise ValueError("lookback must be at least 1")
+        self.lookback = lookback
+        self.name = f"tsmom_{lookback}"
+
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        validate_bars(bars)
+        close = bars["close"]
+        # Before `lookback` bars the shifted close is NaN and the comparison False: flat.
+        return (close > close.shift(self.lookback)).astype("float64").rename(self.name)
+
+    def describe(self) -> dict[str, Any]:
+        return {**super().describe(), "lookback": self.lookback}
+
+
+class RsiReversion(Strategy):
+    """Mean reversion on Wilder's RSI: long from an oversold reading to an overbought one.
+
+    Enters when RSI(``period``) closes below ``low`` and holds until it closes above
+    ``high`` (Wilder, 1978: 14 bars, 30 / 70). Flat while the RSI is undefined. The RSI
+    is the one of the feature ``rsi_14`` (``lab.features.rsi``).
+    """
+
+    def __init__(self, period: int = 14, low: float = 30.0, high: float = 70.0):
+        if period < 1:
+            raise ValueError("period must be at least 1")
+        if not 0 < low < high < 100:
+            raise ValueError("need 0 < low < high < 100")
+        self.period, self.low, self.high = period, low, high
+        self.name = f"rsi_{period}_{low:g}_{high:g}"
+
+    def signal(self, bars: pd.DataFrame) -> pd.Series:
+        validate_bars(bars)
+        value = 100 * rsi(bars["close"], self.period)
+        # Entry and exit events; between them the last event holds.
+        event = pd.Series(np.nan, index=bars.index)
+        event[value < self.low] = 1.0
+        event[value > self.high] = 0.0
+        return event.ffill().fillna(0.0).rename(self.name)
+
+    def describe(self) -> dict[str, Any]:
+        return {**super().describe(), "period": self.period, "low": self.low, "high": self.high}
 
 
 class ProbabilityStrategy(Strategy):
@@ -187,6 +241,21 @@ class ClassifierStrategy(ProbabilityStrategy):
         return {**super().describe(), "estimator": repr(self.estimator)}
 
 
+def rules() -> list[Strategy]:
+    """The fixed rules of the comparison with their published parameters.
+
+    Buy-and-hold is the benchmark; the technical-analysis rules cover trend following
+    (moving-average crossover, time-series momentum) and mean reversion (RSI).
+    """
+    return [BuyAndHold(), SmaCrossover(50, 200), TimeSeriesMomentum(252), RsiReversion(14, 30, 70)]
+
+
+# Rule classes by name, for rebuilding a frozen rule from its manifest.
+RULES: dict[str, type[Strategy]] = {
+    cls.__name__: cls for cls in (BuyAndHold, SmaCrossover, TimeSeriesMomentum, RsiReversion)
+}
+
+
 def logistic_regression(C: float = 0.1, **kwargs: Any) -> ClassifierStrategy:
     """Regularised logistic regression on standardised features (scaler fitted in training).
 
@@ -226,11 +295,15 @@ def gradient_boosting(
 
 
 __all__ = [
+    "RULES",
     "BuyAndHold",
     "ClassifierStrategy",
     "ProbabilityStrategy",
+    "RsiReversion",
     "SmaCrossover",
     "Strategy",
+    "TimeSeriesMomentum",
     "gradient_boosting",
     "logistic_regression",
+    "rules",
 ]

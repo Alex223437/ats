@@ -258,6 +258,7 @@ def test_tuning_records_the_network_fit(market):
     assert fit["family"] == "cnn_lstm" and fit["model"]["architecture"] == neural.ARCHITECTURE
     (seed,) = fit["seeds"]
     assert seed["epochs"] == len(seed["val_loss"]) and fit["stopping_rows"] > 0
-    assert list(report["returns"].columns)[2:] == [t["label"] for t in report["trials"]]
+    trials = list(report["returns"].columns)[len(report["references"]) :]
+    assert trials == [t["label"] for t in report["trials"]]
     report.pop("returns")
     json.dumps(tune._clean(report), allow_nan=False)  # the record is strict JSON
