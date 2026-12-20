@@ -31,6 +31,7 @@ internet ──HTTPS──> nginx (hostitel)
 | `deploy.sh` | aktualizace: git pull, build a restart API, build frontendu |
 | `forward.sh` | forward test: denní záznam signálů zmrazených strategií do repozitáře ats-forward (cron) |
 | `mirror.sh` | zrcadlo strategie gboost na vlastním paper účtu Alpaca: příkazy na otevírací aukci před otevřením, záznam do repozitáře ats-forward (cron) |
+| `walkforward.sh` | walk-forward vyhodnocení (`lab.walkforward` + `lab.stats`) v aktuálním image serveru, výsledky do repozitáře ats-forward (ručně) |
 
 Kde je aplikace publikována, určují dvě hodnoty v `deploy/.env`:
 
@@ -133,3 +134,22 @@ paper účtu Alpaca (`python -m lab.mirror`, viz `server/lab/README.md`); zázna
   (oba commitují do stejného klonu). Neúspěšný `git pull` běh nezastaví (záznamy se
   zapíšou do lokálního klonu) a commity, které nešly pushnout, odešle další běh.
   `mirror.sh --dry-run` naplánuje příkazy a nic nepošle ani nezapíše.
+
+## Walk-forward
+
+Vyhodnocení walk-forward k diplomové práci (`python -m lab.walkforward` a pak
+`python -m lab.stats`, viz `server/lab/README.md`) běží v aktuálním image serveru
+s nice 10, po `deploy.sh`. Výsledky (zpráva, denní výnosy, statistické testy) jdou do
+`walkforward/` v repozitáři ats-forward a commitují se pod stejným zámkem jako forward
+test a zrcadlo:
+
+```bash
+nohup /opt/ats/deploy/walkforward.sh 2026-12-18 >> /var/log/ats-walkforward.log 2>&1 &
+```
+
+- Další argumenty jdou do `lab.walkforward`, např. `--families logreg gboost` pro rychlou
+  kontrolu; taková zpráva zůstane v lab cache a necommituje se.
+- Fity se ukládají do lab cache (`.lab_cache/walkforward/fits`): přerušený běh pokračuje,
+  plný běh po rychlé kontrole fituje jen to, co přibylo. Plná mřížka se sítí trvá na VPS
+  řádově 1,5–2 hodiny (sítě v každém foldu), logistická regrese a boosting minuty.
+- Výsledky se nikdy nepřepisují: druhý plný běh téhož dne skončí, než cokoli fituje.
