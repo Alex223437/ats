@@ -35,7 +35,10 @@ docker compose -f deploy/docker-compose.yml --profile forward run --rm -T \
     || status=$?
 
 # Records written before a failure (e.g. one day without data) are published as well.
-git -C "$FORWARD_DIR" add journal
+# Until the first record there is no journal directory to add.
+if [ -d "$FORWARD_DIR/journal" ]; then
+    git -C "$FORWARD_DIR" add journal
+fi
 if git -C "$FORWARD_DIR" diff --cached --quiet; then
     echo "    no new records"
 else
