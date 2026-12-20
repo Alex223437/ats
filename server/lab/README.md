@@ -36,7 +36,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
 | `lab.forward` | forward test: denní pozice zmrazených strategií po zavření trhu, záznamy s řetězcem hashů, dopočet vynechaných dnů; CLI `python -m lab.forward run / verify` | hotovo |
 | `lab.mirror` | zrcadlo jedné zmrazené strategie na paper účtu Alpaca: jen long, celé kusy, příkazy na otevírací aukci, párování plnění s open, záznamy s řetězcem hashů; CLI `python -m lab.mirror run / verify / check` | hotovo |
-| `lab.stats` | statistické testy a korekce na vícenásobné porovnávání | plán |
+| `lab.stats` | testy proti benchmarku s korekcí na výběr: bootstrap Sharpeho poměru, PSR, Deflated Sharpe ratio, Reality Check a SPA nad celým laděním, Holm; CLI `python -m lab.stats` | hotovo |
 
 ## Kanonický formát barů
 
@@ -95,9 +95,9 @@ pip install -r requirements-dev.txt
 ruff check . && ruff format --check .
 pytest
 
-# porovnání s referenční implementací (vectorbt, pandas 2.x)
+# porovnání s referenčními implementacemi (vectorbt, arch, pandas 2.x)
 pip install -r requirements-reference.txt
-REQUIRE_REFERENCE=1 pytest tests/lab/test_engine_reference.py
+REQUIRE_REFERENCE=1 pytest tests/lab/*_reference.py
 
 # přesné verze Docker image včetně TensorFlow (testy sítě CNN-LSTM)
 MSGPACK_PUREPYTHON=1 pip install -r requirements.lock pytest
@@ -314,3 +314,51 @@ REQUIRE_TENSORFLOW=1 pytest
   částečného, ruční obchod, vynechané dny, odmítnutí cizího stavu účtu, odmítnutý
   příkaz, suchý běh, změna záznamu nebo provedeného záznamu forward testu, mapování
   API Alpaca (opakování po 503, obsazené klientské ID, krátké pozice).
+
+## Statistické testy (`lab.stats`, `python -m lab.stats`)
+
+```bash
+python -m lab.stats --report tuning/tuning-2026-12-20.json   # -> tuning-2026-12-20.stats.json
+```
+
+- Vstup: zpráva ladění a její denní výnosy (`<zpráva>.returns.parquet`, otisk se
+  ověří). S benchmarkem (výchozí `buy_and_hold`: rovnoměrně vážené portfolio univerza)
+  se srovnávají pravidla a vybraný model každé rodiny, na validačním období, na kterém
+  se vybíralo. Nadvýnos je denní rozdíl výnosů strategie a benchmarku.
+- Bootstrap: stacionární (Politis & Romano 1994), střední délka bloku je medián odhadu
+  Politise & Whitea (2004, s opravou Pattona, Politise & Whitea 2009) přes nadvýnosy
+  srovnávaných strategií. Všechny testy používají tytéž převzorkované dny (10 000
+  vzorků, pevné semínko); citlivost testů ladění na délku bloku (×0,5 a ×2) je součástí
+  výsledku.
+- Sharpeho poměr proti benchmarku: percentilový interval Sharpeho poměru a rozdílu
+  Sharpeho poměrů na stejných dnech, jednostranná p-hodnota rozdílu, Holmova korekce
+  přes srovnávané strategie; PSR proti nule.
+- Nadvýnos: roční nadvýnos, tracking error, information ratio (IR); p-hodnota kladného
+  průměru ze studentizovaného bootstrapu na hranici nulové hypotézy (horní p-hodnota SPA
+  s jedním modelem – konzistentní by jasně slabou strategii centrovala na její vlastní
+  průměr a dala jí kolem 0,5), Holm; probabilistický Sharpeho poměr (PSR) a minimální
+  délka záznamu pro IR > 0 na 95 % (Bailey & López de Prado 2012).
+- Deflated Sharpe ratio vybraných modelů (Bailey & López de Prado 2014): PSR proti
+  očekávanému maximu N pokusů bez schopnosti s rozptylem Sharpeho poměrů pokusů. N jsou
+  pokusy rodiny, celého ladění a efektivní počet nezávislých pokusů (participation ratio
+  vlastních čísel korelační matice; u přibližně jednoho pokusu je očekávané maximum
+  nula). Počítá se dvakrát: Sharpeho poměr proti nule, jako v článku – ten splní
+  i strategie, která je většinu času long na rostoucím trhu, bez jakékoli schopnosti –
+  a IR nadvýnosu, který se ptá na schopnost. Vybíralo se podle Sharpeho poměru, ne IR,
+  takže deflovaný IR je spíš přísnější.
+- Data snooping celého ladění: Reality Check (White 2000) a test SPA (Hansen 2005;
+  dolní, konzistentní a horní p-hodnota) nad průměrným denním nadvýnosem všech pokusů
+  i každé rodiny – překonal benchmark aspoň jeden pokus? SPA je studentizovaný rozptylem
+  průměru implikovaným stacionárním bootstrapem, i uvnitř každé replikace, jako v arch
+  (K. Sheppard); Reality Check studentizovaný není.
+- Diagnostika, ne test: tři dny s největším nadvýnosem v absolutní hodnotě a IR bez
+  největšího a bez tří největších – stojí výsledek na pár dnech?
+- Výsledek `<zpráva>.stats.json` se nikdy nepřepíše; obsahuje otisk kódu, zprávy
+  a výnosů a parametry bootstrapu.
+- Testy: DSR reprodukuje příklad z článku (SR0 = 0,1132, DSR = 0,9004), PSR na minimální
+  délce záznamu je 0,95, očekávané maximum roste s počtem pokusů bez skoku, Holm,
+  efektivní počet pokusů, střední délka bloků, rozptyl bez bloků je výběrový rozptyl,
+  SPA najde skutečnou výhodu a nevymyslí ji, Reality Check se na rozdíl od SPA utopí ve
+  slabých modelech, pokus bez obchodu, celé vyhodnocení a CLI. Referenční test: rozptyl
+  průměru, délka bloku a p-hodnoty Reality Check i SPA se na stejných bootstrapových
+  vzorcích shodují s knihovnou arch (`tests/lab/test_stats_reference.py`).
