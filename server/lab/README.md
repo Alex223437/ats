@@ -31,6 +31,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.universe` | pevně daný soubor instrumentů (15 ETF + 5 největších akcí podle tržní kapitalizace ke konci roku 2015), benchmark SPY | hotovo |
 | `lab.tuning` | výběr hyperparametrů na validačním období (trénink do data řezu, hodnocení enginem s náklady), záznam všech pokusů; CLI `python -m lab.tune` | hotovo |
 | `lab.walkforward` | walk-forward: každoroční přetrénování všech kandidátů, out-of-sample signály, výběr podle minulých let; CLI `python -m lab.walkforward` | hotovo |
+| `lab.selection` | výběr strategie podle rizikových preferencí uživatele (prototyp k bodu 6 zadání): alokace v rozpočtu propadu, bootstrap horizontu, preference buy-and-hold bez spolehlivé výhody; CLI `python -m lab.selection` | hotovo |
 | `lab.models` | strategie za jedním rozhraním: buy-and-hold, pravidla technické analýzy (SMA crossover, time-series momentum, RSI), logistická regrese, gradient boosting | hotovo |
 | `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
@@ -404,3 +405,42 @@ python -m lab.stats --report .lab_cache/walkforward/walkforward-<datum>.json
   obchodu se nevybere, výběr obchoduje zvolený pokus jen v jeho roce, zasazené
   momentum se najde i out-of-sample, `lab.stats` na zprávě, mezipaměť (druhý běh bez
   jediného fitu dá totéž) a CLI.
+
+## Výběr strategie podle rizikových preferencí (`lab.selection`, `python -m lab.selection`)
+
+```bash
+python -m lab.selection --report walkforward/walkforward-2026-12-20.json --profile balanced
+python -m lab.selection --report walkforward/walkforward-2026-12-20.json --max-drawdown 0.15 --horizon 5
+```
+
+- Kandidáti: obchodovatelné strategie zprávy walk-forward – buy-and-hold, pravidla
+  a výběr walk-forward každé rodiny modelů – s out-of-sample denními výnosy na jejím
+  hodnoticím období. Zpráva ladění se odmítne: její výběr je in-sample.
+- Rizikový profil uživatele: největší přijatelný propad (`max_drawdown`, např. 0,20),
+  horizont v letech, jistota, že propad za horizont zůstane v limitu (`confidence`),
+  volitelně strop roční volatility. Předvolby: `conservative` (10 %, 3 roky, 90 %),
+  `balanced` (20 %, 3 roky, 90 %), `aggressive` (35 %, 5 let, 80 %).
+- Cesty horizontu: stacionární blokový bootstrap hodnoticího období se střední délkou
+  bloku 21 dní – měsíc drží pohromadě klidné a turbulentní úseky (délka podle Politise
+  & Whitea je optimální pro průměr, ne pro propady); 5 000 cest délky horizontu, pro
+  všechny kandidáty stejné dny, takže se zachová jejich závislost.
+- Alokace: kandidát se drží s podílem w kapitálu, zbytek v hotovosti (denní
+  rebalancování, hotovost bez úroku). Alokace je největší w na mřížce po 5 %, při níž
+  propad za horizont zůstane v limitu aspoň na `confidence` cest a roční volatilita
+  w·σ pod stropem.
+- Volba: kandidát s nejvyšším mediánem výnosu za horizont při své alokaci. Při jednom
+  rozpočtu rizika unese strategie s lepším poměrem výnosu a rizika víc kapitálu, takže
+  kompromis mezi výnosem a rizikem rozhoduje limit uživatele.
+- Jednoduchost: nekončí-li volba nad buy-and-hold (každý při své alokaci) aspoň na
+  `edge_confidence` (90 %) cest, doporučí se buy-and-hold a volba je alternativa – bez
+  spolehlivé výhody vyhrává nejjednodušší strategie bez modelového rizika. Nedá-li se
+  držet nic nebo nic v mediánu nevydělá, doporučí se hotovost.
+- Výstup na kandidáta: metriky hodnoticího období (a denní CVaR 95 %), alokace, medián
+  a 5% a 95% kvantil výnosu za horizont, pravděpodobnost ztráty a propadu nad limit, jak
+  často je nejlepší z držených a jak často končí nad buy-and-hold; doporučení s důvodem.
+  JSON (`--out`) se nikdy nepřepíše.
+- Testy: propad se počítá od počátečního kapitálu, alokace je největší podíl v rozpočtu
+  propadu (o krok víc ho poruší), strop volatility, spolehlivě lepší strategie se vybere,
+  bez spolehlivé výhody vyhrává buy-and-hold, hotovost, když se nevejde nic nebo nic
+  nevydělá, stejné dny pro všechny kandidáty a reprodukovatelnost, validace profilu,
+  kandidáti ze zprávy walk-forward, CLI.

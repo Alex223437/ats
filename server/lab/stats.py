@@ -204,17 +204,21 @@ def optimal_block_length(x: Iterable[float]) -> float:
     return float(min(b, b_max))
 
 
-def stationary_indices(t: int, block: float, reps: int, rng: np.random.Generator) -> np.ndarray:
-    """reps x t resampled positions: blocks of geometric length (mean ``block``)
-    starting at random positions and wrapping around the end."""
+def stationary_indices(
+    t: int, block: float, reps: int, rng: np.random.Generator, length: int | None = None
+) -> np.ndarray:
+    """reps x length (default t) resampled positions of a sample of t: blocks of
+    geometric length (mean ``block``) starting at random positions and wrapping around
+    the end."""
     if block < 1:
         raise StatsError("the mean block length is at least 1")
-    out = np.empty((reps, t), dtype=np.int32)
-    positions = np.arange(t)
+    length = t if length is None else length
+    out = np.empty((reps, length), dtype=np.int32)
+    positions = np.arange(length)
     for start in range(0, reps, _CHUNK):
         n = min(_CHUNK, reps - start)
-        starts = rng.integers(0, t, size=(n, t))
-        new = rng.random((n, t)) < 1.0 / block
+        starts = rng.integers(0, t, size=(n, length))
+        new = rng.random((n, length)) < 1.0 / block
         new[:, 0] = True
         last = np.maximum.accumulate(np.where(new, positions, 0), axis=1)
         rows = np.arange(n)[:, None]
