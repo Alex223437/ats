@@ -143,3 +143,31 @@ def test_missing_credentials_are_reported(monkeypatch):
     monkeypatch.delenv("ALPACA_API_SECRET", raising=False)
     with pytest.raises(AlpacaError, match="missing credentials"):
         AlpacaBarSource(session=FakeSession())
+
+
+def test_a_request_ending_after_now_is_cut_before_the_free_plans_sip_delay():
+    # The forward run asks for the bars "up to the end of today" 95 minutes after the
+    # close; the free plan refuses SIP data of the last 15 minutes.
+    now = pd.Timestamp("2026-12-21T22:35:00Z")
+    session = FakeSession(FakeResponse(200, {"bars": [bar(2)], "next_page_token": None}))
+    source = AlpacaBarSource("key", "secret", session=session, clock=lambda: now)
+    source.get_bars(BarRequest("AAPL", "2026-12-01", "2026-12-21"))
+    assert session.calls[0]["params"]["end"] == "2026-12-21T22:19:00Z"
+
+    # IEX has no such delay; a past end stays as it is.
+    session = FakeSession(*[FakeResponse(200, {"bars": [], "next_page_token": None})] * 2)
+    source = AlpacaBarSource("key", "secret", session=session, clock=lambda: now)
+    source.get_bars(BarRequest("AAPL", "2026-12-01", "2026-12-21", feed="iex"))
+    source.get_bars(BarRequest("AAPL", "2026-12-01", "2026-12-18"))
+    assert [c["params"]["end"] for c in session.calls] == [
+        "2026-12-21T23:59:59Z",
+        "2026-12-18T23:59:59Z",
+    ]
+
+
+def test_a_request_entirely_within_the_sip_delay_asks_nothing():
+    now = pd.Timestamp("2026-12-21T22:35:00Z")
+    session = FakeSession()
+    source = AlpacaBarSource("key", "secret", session=session, clock=lambda: now)
+    bars = source.get_bars(BarRequest("AAPL", "2026-12-21T22:30:00Z", "2026-12-21"))
+    assert bars.empty and session.calls == []
