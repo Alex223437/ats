@@ -240,6 +240,11 @@ def _recommend(names, allocations, median, beats, b, held, profile) -> dict[str,
     return result
 
 
+def as_json(result: Mapping[str, Any]) -> dict[str, Any]:
+    """The result as strict JSON values (NaN and infinities as null)."""
+    return _clean(dict(result))
+
+
 REASONS = {
     "best": "the best median outcome, ahead of buy-and-hold on enough paths",
     "benchmark_best": "buy-and-hold itself has the best median outcome",
@@ -380,6 +385,7 @@ __all__ = [
     "REASONS",
     "RiskProfile",
     "SelectionError",
+    "as_json",
     "candidates_of",
     "cvar",
     "main",

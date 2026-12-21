@@ -19,6 +19,8 @@ include = [
     "services/email_service.py",
     "services/security.py",
     "services/rule_engine.py",
+    "services/advisor_service.py",
+    "routes/advisor.py",
     "data/automation_data.py",
 ]
 

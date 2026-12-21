@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from database import engine
+from routes.advisor import advisor_router
 from routes.analytics import analytics_router
 from routes.auth import auth_router
 from routes.automation import automation_router
@@ -58,6 +59,7 @@ app.include_router(analytics_router)
 app.include_router(broker_router)
 app.include_router(preferences_router)
 app.include_router(settings_router)
+app.include_router(advisor_router)
 
 
 if __name__ == "__main__":
