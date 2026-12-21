@@ -1,52 +1,25 @@
 import pandas as pd
-from utils.strategy_evaluator import eval_expr
+
+from services.rule_engine import apply_strategy
 
 
-def build_expr(signals):
-    expressions = []
-    for s in signals:
-        raw_indicator = s.get("indicator")
-        operator = s.get("operator", ">")
-        value = s.get("value")
+def simulate_rule_strategy(
+    strategy, df: pd.DataFrame, start=None
+) -> tuple[list[dict], list[dict], str | None, float | None]:
+    """Backtest of a rule strategy on the signals of ``services.rule_engine``.
 
-        if not raw_indicator or value is None:
-            continue
-
-        indicator = "BB_lower" if raw_indicator == "Bollinger Bands" else raw_indicator
-        expressions.append(f"{indicator} {operator} {value}")
-    return " and ".join(expressions)
-
-
-def simulate_rule_strategy(strategy, df: pd.DataFrame) -> tuple[list[dict], list[dict], str | None, float | None]:
-    df = df.copy()
+    The signals are those the automation computes on the same bars. The indicators use
+    every bar of ``df``; trading starts at ``start`` (default: the first bar), so bars
+    before it serve only as the indicators' warm-up.
+    """
     df = df.rename(columns={"close": "Close", "volume": "Volume"})
-
-    needed_cols = [s["indicator"] for s in strategy.buy_signals + strategy.sell_signals]
-    if "EMA_10" in needed_cols:
-        df["EMA_10"] = df["Close"].ewm(span=10).mean()
-    if "SMA_10" in needed_cols:
-        df["SMA_10"] = df["Close"].rolling(window=10).mean()
-    if "RSI" in needed_cols:
-        delta = df["Close"].diff()
-        up = delta.clip(lower=0).rolling(14).mean()
-        down = -delta.clip(upper=0).rolling(14).mean()
-        rs = up / down
-        df["RSI"] = 100 - (100 / (1 + rs))
-    if "MACD" in needed_cols:
-        exp1 = df["Close"].ewm(span=12, adjust=False).mean()
-        exp2 = df["Close"].ewm(span=26, adjust=False).mean()
-        df["MACD"] = exp1 - exp2
-    if "Bollinger Bands" in needed_cols or "BB_upper" in needed_cols or "BB_lower" in needed_cols:
-        sma = df["Close"].rolling(window=20).mean()
-        std = df["Close"].rolling(window=20).std()
-        df["BB_upper"] = sma + 2 * std
-        df["BB_lower"] = sma - 2 * std
-
-    buy_expr = build_expr(strategy.buy_signals)
-    sell_expr = build_expr(strategy.sell_signals)
-
-    df["Buy"] = eval_expr(buy_expr, df) if buy_expr else False
-    df["Sell"] = eval_expr(sell_expr, df) if sell_expr else False
+    signals = apply_strategy(df, strategy)
+    df = df.assign(Buy=signals["Buy_Signal"], Sell=signals["Sell_Signal"])
+    if start is not None:
+        start = pd.Timestamp(start)
+        if df.index.tz is not None:
+            start = start.tz_localize("UTC") if start.tz is None else start.tz_convert("UTC")
+        df = df[df.index >= start]
 
     position = None
     entry_price = None

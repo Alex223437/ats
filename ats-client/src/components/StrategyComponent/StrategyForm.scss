@@ -119,9 +119,8 @@
     align-items: center;
   }
 
-  &__fixed {
-    font-size: 13px;
-    color: var(--text-2);
+  .input-unit input {
+    padding-right: 36px;
   }
 
   &__sentence {
