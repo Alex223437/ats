@@ -5,6 +5,7 @@ import {
   Workflow,
   ChartLine,
   FlaskConical,
+  Compass,
   Settings,
   LogOut,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ const NAV = [
   { to: '/strategy', label: 'Strategies', icon: Workflow },
   { to: '/analytics', label: 'Analytics', icon: ChartLine },
   { to: '/backtest', label: 'Backtest', icon: FlaskConical },
+  { to: '/advisor', label: 'Advisor', icon: Compass },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

@@ -40,6 +40,9 @@ services:
         condition: service_healthy
     volumes:
       - labcache:/app/.lab_cache
+      # The forward-test repository, read-only: the strategy advisor reads the newest
+      # walk-forward report from walkforward/ (services/advisor_service.py).
+      - ${FORWARD_DIR:-/opt/ats-forward}:/forward:ro
     # The host also runs other services: cap the API (TensorFlow is memory hungry).
     mem_limit: 1536m
 

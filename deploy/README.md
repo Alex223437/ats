@@ -153,3 +153,7 @@ nohup /opt/ats/deploy/walkforward.sh 2026-12-18 >> /var/log/ats-walkforward.log 
   plný běh po rychlé kontrole fituje jen to, co přibylo. Plná mřížka se sítí trvá na VPS
   řádově 1,5–2 hodiny (sítě v každém foldu), logistická regrese a boosting minuty.
 - Výsledky se nikdy nepřepisují: druhý plný běh téhož dne skončí, než cokoli fituje.
+- Poradce strategie v platformě (stránka Advisor, `GET/POST /api/advisor`) čte nejnovější
+  plnou zprávu z `walkforward/`: repozitář ats-forward je v kontejneru API připojený jen pro
+  čtení (`/forward`, `SELECTION_DIR=/forward/walkforward`). Nová zpráva platí hned, bez
+  nasazení.

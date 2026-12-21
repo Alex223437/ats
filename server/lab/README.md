@@ -439,6 +439,8 @@ python -m lab.selection --report walkforward/walkforward-2026-12-20.json --max-d
   a 5% a 95% kvantil výnosu za horizont, pravděpodobnost ztráty a propadu nad limit, jak
   často je nejlepší z držených a jak často končí nad buy-and-hold; doporučení s důvodem.
   JSON (`--out`) se nikdy nepřepíše.
+- V platformě: stránka Advisor a `GET/POST /api/advisor` (`services/advisor_service.py`)
+  na nejnovější plné zprávě walk-forward, s 2 000 cestami (odpověď za pár sekund).
 - Testy: propad se počítá od počátečního kapitálu, alokace je největší podíl v rozpočtu
   propadu (o krok víc ho poruší), strop volatility, spolehlivě lepší strategie se vybere,
   bez spolehlivé výhody vyhrává buy-and-hold, hotovost, když se nevejde nic nebo nic
