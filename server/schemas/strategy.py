@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Literal, Union, Annotated
 from datetime import datetime
 from pydantic import model_validator
+from services.rule_engine import INDICATORS
 
 class Signal(BaseModel):
     indicator: str
@@ -49,6 +50,16 @@ class TickerWithSignal(BaseModel):
     updated_at: Optional[datetime] = None
 
 class CustomStrategyCreate(CustomStrategyBase):
+    @model_validator(mode="after")
+    def validate_indicators(self):
+        # The rule engine's indicators; saved strategies from before are read as they are.
+        unknown = {s.indicator for s in self.buy_signals + self.sell_signals} - set(INDICATORS)
+        if unknown:
+            raise ValueError(
+                f"Unknown indicator {', '.join(sorted(unknown))}; use one of {', '.join(INDICATORS)}."
+            )
+        return self
+
     @model_validator(mode="after")
     def validate_combinations(self):
         if self.use_notional and self.order_type != "market":

@@ -9,6 +9,7 @@ load_dotenv()
 ALPACA_API_KEY = os.getenv("ALPACA_API_KEY")
 ALPACA_SECRET_KEY = os.getenv("ALPACA_API_SECRET")
 ALPACA_BASE_URL = "https://data.alpaca.markets/v2/stocks/bars"
+MAX_PAGES = 100
 
 
 def fetch_history_alpaca(
@@ -35,15 +36,23 @@ def fetch_history_alpaca(
 
     print("🔗 Alpaca Params:", params)
 
-    response = requests.get(ALPACA_BASE_URL, headers=headers, params=params)
-    response.raise_for_status()
-    data = response.json()
+    # Alpaca returns at most `limit` bars a page; the rest follows page by page.
+    bars = []
+    for _ in range(MAX_PAGES):
+        response = requests.get(ALPACA_BASE_URL, headers=headers, params=params)
+        response.raise_for_status()
+        data = response.json()
+        bars.extend((data.get("bars") or {}).get(symbol) or [])
+        token = data.get("next_page_token")
+        if not token:
+            break
+        params = {**params, "page_token": token}
+    else:
+        raise RuntimeError(f"more than {MAX_PAGES} pages of bars for {symbol}")
 
-    if symbol not in data.get("bars", {}):
+    if not bars:
         print(f"No data for {symbol}")
         return pd.DataFrame()
-
-    bars = data["bars"][symbol]
 
     records = [
         {

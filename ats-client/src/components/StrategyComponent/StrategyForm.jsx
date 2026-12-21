@@ -136,14 +136,17 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
   const setSignalsOf = (type, list) => (type === 'buy' ? setBuySignals(list) : setSellSignals(list));
 
   const handleSignalChange = (type, index, field, value) => {
-    const list = signalsOf(type).map((s, i) =>
-      i === index ? { ...s, [field]: field === 'value' ? Number(value) : value } : s
-    );
+    const list = signalsOf(type).map((s, i) => {
+      if (i !== index) return s;
+      // A new indicator starts from its usual threshold: its scale differs from the old one.
+      if (field === 'indicator') return { indicator: value, ...INDICATORS[value].defaults[type] };
+      return { ...s, [field]: field === 'value' ? Number(value) : value };
+    });
     setSignalsOf(type, list);
   };
 
   const handleAddSignal = (type) =>
-    setSignalsOf(type, [...signalsOf(type), { indicator: 'RSI', operator: type === 'buy' ? '<' : '>', value: type === 'buy' ? 30 : 70 }]);
+    setSignalsOf(type, [...signalsOf(type), { indicator: 'RSI', ...INDICATORS.RSI.defaults[type] }]);
 
   const handleRemoveSignal = (type, index) =>
     setSignalsOf(type, signalsOf(type).filter((_, i) => i !== index));
@@ -206,6 +209,7 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
         </p>
       )}
       {signalsOf(type).map((signal, index) => {
+        const known = Boolean(INDICATORS[signal.indicator]);
         const indicator = INDICATORS[signal.indicator] || INDICATORS.RSI;
         return (
           <div key={index} className="rule">
@@ -216,6 +220,11 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
                 value={signal.indicator}
                 onChange={(e) => handleSignalChange(type, index, 'indicator', e.target.value)}
               >
+                {!known && (
+                  <option value={signal.indicator} disabled>
+                    {signal.indicator} (no longer supported)
+                  </option>
+                )}
                 {Object.entries(INDICATORS).map(([value, { label }]) => (
                   <option key={value} value={value}>
                     {label}
@@ -234,7 +243,7 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
                   </option>
                 ))}
               </select>
-              {indicator.needsValue ? (
+              <div className="input-unit">
                 <input
                   aria-label="Value"
                   disabled={!isEditable}
@@ -243,9 +252,8 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
                   value={signal.value}
                   onChange={(e) => handleSignalChange(type, index, 'value', e.target.value)}
                 />
-              ) : (
-                <span className="rule__fixed">50-bar average</span>
-              )}
+                {indicator.unit && <span className="input-unit__text">{indicator.unit}</span>}
+              </div>
               <button
                 type="button"
                 className="icon-btn"
@@ -258,7 +266,9 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
               </button>
             </div>
             <p className="rule__sentence">
-              {type === 'buy' ? 'Buy' : 'Sell'} when {indicator.sentence(operatorWord(signal.operator), signal.value)}.
+              {known
+                ? `${type === 'buy' ? 'Buy' : 'Sell'} when ${indicator.sentence(operatorWord(signal.operator), signal.value)}.`
+                : 'This rule never holds: its indicator is no longer supported. Choose another one.'}
             </p>
           </div>
         );

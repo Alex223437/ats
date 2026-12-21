@@ -5,6 +5,7 @@ from models.signal_log import SignalLog
 from models.trade_log import TradeLog
 from models.strategy_ticker import StrategyTicker
 from services.strategy_service import StrategyService
+from services.rule_engine import history, ready
 from data.automation_data import fetch_intraday_alpaca
 from data.alpaca_data import fetch_history_alpaca
 from services.alpaca_service import place_order, check_account, get_positions
@@ -59,8 +60,14 @@ def run_strategy_for_ticker(strategy: Strategy, ticker: str, user, db: Session):
         return
 
 
-    # df = fetch_history_alpaca(symbol=ticker, start=start, end=end, timeframe=strategy.default_timeframe)
-    df = fetch_intraday_alpaca(symbol=ticker, timeframe=strategy.default_timeframe)
+    # Enough bars of the strategy's timeframe for every indicator on the last bar.
+    end = datetime.utcnow()
+    df = fetch_intraday_alpaca(
+        symbol=ticker,
+        timeframe=strategy.default_timeframe,
+        start_date=end - history(strategy.default_timeframe),
+        end_date=end,
+    )
     if df is None or df.empty:
         print(f"No data for {ticker}")
         return
@@ -68,6 +75,11 @@ def run_strategy_for_ticker(strategy: Strategy, ticker: str, user, db: Session):
     result = StrategyService.apply_saved_strategy(df, strategy.id, db)
     if result is None or result.empty:
         print(f"Strategy returned empty for {ticker}")
+        return
+    if result.attrs.get("unknown_rules"):
+        print(f"'{strategy.title}': rules on unknown indicators never hold: {result.attrs['unknown_rules']}")
+    if not ready(result, list(strategy.buy_signals or []) + list(strategy.sell_signals or [])):
+        print(f"Not enough bars of {ticker} for the indicators of '{strategy.title}'")
         return
 
     recent = result.tail(strategy.confirmation_candles or 1)

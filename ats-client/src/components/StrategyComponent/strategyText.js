@@ -1,29 +1,37 @@
 // Plain-language names for the strategy settings, shared by the editor and the details.
 
+// Every value is on a fixed scale or in % of the price, so one strategy means the same
+// on every ticker (the server's rule engine, services/rule_engine.py, uses the same
+// definitions for the backtest and for the live signals). An indicator gives no signal
+// until it has enough bars, e.g. 50 for the 50-bar average.
 export const INDICATORS = {
   RSI: {
     label: 'RSI',
-    help: 'Relative strength index over 14 bars, 0 to 100. Below 30 is often read as oversold, above 70 as overbought.',
-    needsValue: true,
+    help: "Relative strength index over 14 bars (Wilder's), 0 to 100. Below 30 is often read as oversold, above 70 as overbought.",
+    unit: '',
+    defaults: { buy: { operator: '<', value: 30 }, sell: { operator: '>', value: 70 } },
     sentence: (op, value) => `RSI over 14 bars is ${op} ${value}`,
   },
   MACD: {
     label: 'MACD',
-    help: 'Momentum: MACD minus its signal line. Crossing 0 upwards means momentum turns up.',
-    needsValue: true,
-    sentence: (op, value) => `MACD minus its signal line is ${op} ${value}`,
+    help: 'MACD histogram: the MACD line minus its 9-bar signal line, in % of the price. Crossing 0 upwards means momentum turns up.',
+    unit: '%',
+    defaults: { buy: { operator: '>', value: 0 }, sell: { operator: '<', value: 0 } },
+    sentence: (op, value) => `the MACD histogram is ${op} ${value}% of the price`,
   },
   SMA: {
     label: 'SMA 10 / 50',
-    help: 'Compares the 10-bar simple moving average with the 50-bar one. The short one crossing above the long one is a classic buy signal.',
-    needsValue: false,
-    sentence: (op) => `the 10-bar average is ${op} the 50-bar average`,
+    help: 'Gap between the 10-bar and the 50-bar simple moving average, in % of the 50-bar one. Above 0 the short average is above the long one; crossing 0 upwards is the classic buy signal.',
+    unit: '%',
+    defaults: { buy: { operator: '>', value: 0 }, sell: { operator: '<', value: 0 } },
+    sentence: (op, value) => `the gap between the 10- and 50-bar averages is ${op} ${value}%`,
   },
   'Bollinger Bands': {
-    label: 'Bollinger Bands',
-    help: 'In this version the rule compares the closing price with a price you set; the bands themselves are not used yet.',
-    needsValue: true,
-    sentence: (op, value) => `the closing price is ${op} $${value}`,
+    label: 'Bollinger %B',
+    help: 'Where the close sits in the 20-bar Bollinger band (two standard deviations around the average): 0 is the lower band, 0.5 the average, 1 the upper band. Below 0 the close is under the lower band.',
+    unit: '%B',
+    defaults: { buy: { operator: '<', value: 0 }, sell: { operator: '>', value: 1 } },
+    sentence: (op, value) => `the close is ${op} ${value} on the band scale (0 lower band, 1 upper band)`,
   },
 };
 

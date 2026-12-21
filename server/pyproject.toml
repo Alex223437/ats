@@ -18,7 +18,8 @@ include = [
     "settings.py",
     "services/email_service.py",
     "services/security.py",
-    "utils/strategy_evaluator.py",
+    "services/rule_engine.py",
+    "data/automation_data.py",
 ]
 
 [tool.ruff.lint]
