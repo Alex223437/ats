@@ -25,6 +25,10 @@ from .schema import INDEX_NAME, OPTIONAL_COLUMNS, REQUIRED_COLUMNS, empty_bars, 
 
 DEFAULT_BASE_URL = "https://data.alpaca.markets/v2/stocks"
 MAX_PAGE_LIMIT = 10_000
+# The free market data plan refuses SIP data of the last 15 minutes (HTTP 403 "subscription
+# does not permit querying recent SIP data"), also when a request only ends in the future:
+# such a request is cut a little earlier. A daily bar is final long before that.
+SIP_DELAY = pd.Timedelta(minutes=16)
 RETRY_STATUSES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 
 # Alpaca bar fields -> canonical column names.
@@ -65,6 +69,7 @@ class AlpacaBarSource:
         timeout_seconds: float = 30.0,
         max_pages: int = 10_000,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], pd.Timestamp] = lambda: pd.Timestamp.now(tz="UTC"),
     ) -> None:
         api_key = api_key or os.getenv("ALPACA_API_KEY")
         api_secret = api_secret or os.getenv("ALPACA_API_SECRET")
@@ -84,13 +89,19 @@ class AlpacaBarSource:
         self._timeout_seconds = timeout_seconds
         self._max_pages = max_pages
         self._sleep = sleep
+        self._clock = clock
 
     def get_bars(self, request: BarRequest) -> pd.DataFrame:
         url = f"{self._base_url}/{request.symbol}/bars"
+        end = request.end
+        if request.feed == "sip":
+            end = min(end, self._clock() - SIP_DELAY)
+        if end < request.start:
+            return validate_bars(empty_bars())
         params: dict[str, Any] = {
             "timeframe": request.timeframe,
             "start": _rfc3339(request.start),
-            "end": _rfc3339(request.end),
+            "end": _rfc3339(end),
             "adjustment": request.adjustment,
             "feed": request.feed,
             "limit": self._page_limit,
