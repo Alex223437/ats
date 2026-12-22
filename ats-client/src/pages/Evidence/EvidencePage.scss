@@ -1,0 +1,76 @@
+.evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  &__answer {
+    max-width: 60ch;
+    margin-bottom: 20px;
+    font-size: 20px;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+
+  &__note {
+    margin-top: 16px;
+    max-width: 100ch;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-3);
+  }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  &__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 20px;
+    list-style: decimal;
+    line-height: 1.5;
+    color: var(--text-2);
+  }
+
+  &__luck {
+    max-width: 60ch;
+    line-height: 1.6;
+    color: var(--text-2);
+
+    strong {
+      font-weight: 500;
+      color: var(--text);
+    }
+  }
+
+  .table tr.is-benchmark td:first-child {
+    font-weight: 500;
+  }
+}
+
+.evidence-years {
+  .is-ahead {
+    background: rgba(237, 237, 237, 0.06);
+  }
+
+  &__mark {
+    margin-right: 6px;
+    font-size: 9px;
+    color: var(--text-3);
+  }
+}
+
+.evidence-settings {
+  td:nth-child(2) {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1000px) {
+  .evidence__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

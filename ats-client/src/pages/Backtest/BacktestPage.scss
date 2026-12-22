@@ -59,15 +59,6 @@
   }
 }
 
-.bt-key {
-  display: inline-block;
-  width: 12px;
-  height: 3px;
-  margin-right: 8px;
-  vertical-align: middle;
-  border-radius: 2px;
-}
-
 .bt-summary {
   &__answer {
     max-width: 60ch;
@@ -96,36 +87,6 @@
     line-height: 1.5;
     color: var(--text-3);
   }
-}
-
-.bt-verdict {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  padding: 6px 0;
-  line-height: 1.35;
-
-  .muted {
-    font-size: 12px;
-  }
-}
-
-.bt-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  color: var(--text-2);
-  list-style: none;
-}
-
-.bt-tooltip__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 4px;
-  font-size: 13px;
 }
 
 .bt-trades {

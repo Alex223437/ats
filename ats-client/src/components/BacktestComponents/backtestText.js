@@ -1,5 +1,7 @@
 // Series colours and plain-language readings of a backtest.
 
+import { verdictOf } from '@/components/ui/verdictText';
+
 export const BENCHMARK = 'buy_and_hold';
 export const MAX_STRATEGIES = 4;
 
@@ -16,25 +18,10 @@ export const seriesOf = (result) => [
     key: BENCHMARK,
     title: 'Buy and hold',
     color: BENCHMARK_COLOR,
+    quiet: true,
     metrics: result.benchmark.metrics,
   },
 ];
-
-/** 'better' | 'worse' | 'unclear' | null: the Sharpe ratio against buy and hold. */
-export const verdictOf = (strategy) => {
-  const c = strategy.comparison;
-  if (!c) return null;
-  const [low, high] = c.difference_interval;
-  if (low > 0 && c.p_holm < 0.05) return 'better';
-  if (high < 0) return 'worse';
-  return 'unclear';
-};
-
-export const VERDICTS = {
-  better: { label: 'Better', tone: 'positive' },
-  worse: { label: 'Worse', tone: 'negative' },
-  unclear: { label: 'Too close to call', tone: '' },
-};
 
 /** One sentence that answers "should I have used this instead of just holding?" */
 export const summarize = (result) => {

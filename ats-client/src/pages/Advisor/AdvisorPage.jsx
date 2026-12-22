@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Compass } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import PageHeader from '@/components/ui/PageHeader';
@@ -270,7 +271,13 @@ const AdvisorPage = () => {
       <PageHeader
         title="Strategy advisor"
         description="Say how much loss you can bear and for how long. The advisor checks which strategy, and which share of your capital, fits that limit on years the strategies had never seen."
-      />
+      >
+        {!unavailable && (
+          <Link to="/advisor/evidence" className="btn btn--secondary">
+            See the evidence
+          </Link>
+        )}
+      </PageHeader>
       {unavailable ? (
         <Card>
           <EmptyState doodle={CrossIcon} title="No walk-forward results yet">

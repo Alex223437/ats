@@ -16,6 +16,7 @@ const BacktestPage = lazy(() => import('./pages/Backtest/BacktestPage'));
 const TradingPage = lazy(() => import('./pages/Trading/TradingPage'));
 const SettingsPage = lazy(() => import('./pages/Settings/SettingsPage'));
 const AdvisorPage = lazy(() => import('./pages/Advisor/AdvisorPage'));
+const EvidencePage = lazy(() => import('./pages/Evidence/EvidencePage'));
 
 const toastStyle = {
   background: 'var(--raised)',
@@ -75,6 +76,7 @@ const App = () => {
             <Route path="/analytics" element={page(<AnalyticsPage />)} />
             <Route path="/backtest" element={page(<BacktestPage />)} />
             <Route path="/advisor" element={page(<AdvisorPage />)} />
+            <Route path="/advisor/evidence" element={page(<EvidencePage />)} />
           </Routes>
         </Suspense>
       </main>

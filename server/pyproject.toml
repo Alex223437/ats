@@ -23,6 +23,7 @@ include = [
     "routes/backtest.py",
     "schemas/backtest.py",
     "services/advisor_service.py",
+    "services/walkforward_service.py",
     "routes/advisor.py",
     "data/automation_data.py",
 ]

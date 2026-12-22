@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from models import User
 from routes.auth import get_current_user
 from services.advisor_service import AdvisorUnavailable, advise, info
+from services.walkforward_service import overview
 
 advisor_router = APIRouter(prefix="/advisor", tags=["Advisor"])
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -41,3 +42,12 @@ def advisor_advice(request: AdviceRequest, user: CurrentUser):
         raise HTTPException(status_code=503, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@advisor_router.get("/evidence")
+def advisor_evidence(user: CurrentUser):
+    """The walk-forward evaluation the advice rests on: results, tests, yearly choices."""
+    try:
+        return overview()
+    except AdvisorUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
