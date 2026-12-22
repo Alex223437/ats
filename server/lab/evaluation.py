@@ -576,14 +576,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = Path(args.out) if args.out else None
     if out is not None and out.exists():
         raise SystemExit(f"{out} exists; results are never overwritten")
-    result = evaluate(
-        args.registry,
-        args.journal,
-        args.mirror,
-        AlpacaBarSource(),
-        forward.AlpacaCalendar(),
-        reps=args.reps,
-    )
+    try:
+        result = evaluate(
+            args.registry,
+            args.journal,
+            args.mirror,
+            AlpacaBarSource(),
+            forward.AlpacaCalendar(),
+            reps=args.reps,
+        )
+    except EvaluationError as exc:
+        raise SystemExit(str(exc)) from exc
     if out is not None:
         result = {
             "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),

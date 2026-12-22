@@ -451,6 +451,11 @@ python -m lab.stats --report .lab_cache/walkforward/walkforward-<datum>.json
   historie, metriky na hodnoticím období i na celém out-of-sample období, Sharpe a výnos
   po letech; denní výnosy referencí a pokusů (celé out-of-sample období) a výběrů (od
   prvního vybraného roku) v Parquet vedle JSON. Zpráva se nikdy nepřepíše.
+- V platformě: stránka Evidence (z Advisoru) a `GET /api/advisor/evidence`
+  (`services/walkforward_service.py`) nad nejnovější plnou zprávou a jejím `.stats.json`:
+  odpověď slovy, tabulka proti buy-and-hold s intervalem rozdílu Sharpeho poměrů, růst,
+  výnosy po letech, Reality Check a volby nastavení po letech. Nic se nepřepočítává kromě
+  křivek růstu z denních výnosů zprávy.
 - Testy: kalendářní foldy, každý kandidát se přetrénuje každý rok na rostoucím okně,
   slepené pravděpodobnosti jsou ty z fitu před daným rokem, změna cen od daného dne
   nezmění nic před ním (ani volby), volba je nejlepší Sharpe dřívějších let, pokus bez

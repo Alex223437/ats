@@ -1,9 +1,9 @@
 import Card from '@/components/ui/Card';
 import Hint from '@/components/ui/Hint';
+import Verdict from '@/components/ui/Verdict';
+import { SeriesKey } from '@/components/ui/GrowthChart';
 import { date, isNumber, number, percent, ratioPercent, tone } from '@/utils/format';
-import { BENCHMARK, seriesOf, summarize, VERDICTS, verdictOf } from './backtestText';
-
-const signed = (value) => (value > 0 ? `+${number(value)}` : number(value));
+import { BENCHMARK, seriesOf, summarize } from './backtestText';
 
 const HEADERS = [
   ['Return', 'Profit or loss over the whole period, with trading costs and profits reinvested.'],
@@ -17,20 +17,6 @@ const HEADERS = [
   ['Trades', 'Finished round trips, a buy and its sell.'],
   ['Win rate', 'Share of trades that ended with a profit.'],
 ];
-
-const Verdict = ({ strategy }) => {
-  const kind = verdictOf(strategy);
-  if (!kind) return <span className="muted">—</span>;
-  const [low, high] = strategy.comparison.difference_interval;
-  return (
-    <span className="bt-verdict">
-      <span className={VERDICTS[kind].tone}>{VERDICTS[kind].label}</span>
-      <span className="muted tnum">
-        {signed(low)} to {signed(high)}
-      </span>
-    </span>
-  );
-};
 
 /** The answer in words, then every strategy next to buy and hold. */
 const BacktestSummary = ({ result }) => {
@@ -71,7 +57,7 @@ const BacktestSummary = ({ result }) => {
               return (
                 <tr key={key}>
                   <td>
-                    <span className="bt-key" style={{ background: color }} aria-hidden="true" />
+                    <SeriesKey color={color} />
                     {title}
                   </td>
                   <td className={`num ${tone(m.total_return)}`}>

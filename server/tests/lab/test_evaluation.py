@@ -394,3 +394,12 @@ def test_the_command_line_never_overwrites_a_result(tmp_path, monkeypatch, capsy
     assert "Journal and account of gboost" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="never overwritten"):
         evaluation.main(args)
+
+
+def test_the_command_line_says_when_there_is_nothing_to_evaluate(tmp_path, monkeypatch):
+    world = World(tmp_path, Market(n=1, start="2040-01-02")).play([LONG])
+    monkeypatch.setattr(evaluation, "AlpacaBarSource", lambda: world.market)
+    monkeypatch.setattr(forward, "AlpacaCalendar", FakeCalendar)
+    args = ["--registry", str(world.registry), "--journal", str(world.journal)]
+    with pytest.raises(SystemExit, match="no final trading day"):
+        evaluation.main(args)
