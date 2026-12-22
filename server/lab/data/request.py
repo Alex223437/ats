@@ -8,7 +8,7 @@ from typing import Protocol
 
 import pandas as pd
 
-SUPPORTED_TIMEFRAMES: frozenset[str] = frozenset({"1Day", "1Hour"})
+SUPPORTED_TIMEFRAMES: frozenset[str] = frozenset({"1Day", "1Hour", "5Min", "1Min"})
 SUPPORTED_ADJUSTMENTS: frozenset[str] = frozenset({"raw", "split", "dividend", "all"})
 SUPPORTED_FEEDS: frozenset[str] = frozenset({"sip", "iex"})
 

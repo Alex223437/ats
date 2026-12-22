@@ -55,9 +55,7 @@
   }
 
   &__bubble {
-    position: absolute;
-    left: -8px;
-    bottom: calc(100% + 8px);
+    position: fixed;
     z-index: 60;
     display: none;
     width: max-content;
@@ -74,11 +72,6 @@
     border-radius: var(--radius);
     box-shadow: var(--shadow-float);
     pointer-events: none;
-  }
-
-  &--end &__bubble {
-    left: auto;
-    right: -8px;
   }
 
   &.is-open &__bubble {

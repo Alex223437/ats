@@ -1,12 +1,13 @@
 import { toast } from 'react-hot-toast';
 import AsideBacktest from '../../components/AsideComponent/AsideBacktest';
-import KpiCards from '../../components/AnalyticsComponent/KpiCards';
+import BacktestSummary from '../../components/BacktestComponents/BacktestSummary';
 import BacktestEquityChart from '../../components/BacktestComponents/BacktestEquityChart';
 import BacktestTradesTable from '../../components/BacktestComponents/BacktestTradesTable';
 import PageHeader from '@/components/ui/PageHeader';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ArrowIcon from '@/assets/svg/arrow.svg?react';
+import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import useBacktestApi from '@/hooks/useBacktestApi';
 import { markBacktestDone } from '@/utils/onboarding';
 import './BacktestPage.scss';
@@ -17,19 +18,16 @@ const BacktestPage = () => {
   const loading = run.loading;
 
   const handleBacktestRun = async (params) => {
-    if (!params?.start_date || !params?.end_date) return;
-    const start = new Date(params.start_date);
-    const end = new Date(params.end_date);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return;
-    if (start >= end) {
+    if (params.start_date >= params.end_date) {
       toast.error('The period has to start before it ends');
       return;
     }
     try {
-      await runBacktest({ ...params, start_date: start.toISOString(), end_date: end.toISOString() });
+      await runBacktest(params);
       markBacktestDone();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'The backtest failed, try another period');
+      const detail = err?.response?.data?.detail;
+      toast.error(typeof detail === 'string' ? detail : 'The backtest failed, try another period');
     }
   };
 
@@ -37,22 +35,28 @@ const BacktestPage = () => {
     <div className="page">
       <PageHeader
         title="Backtest"
-        description="Replay a strategy on past prices to see how it would have traded. Nothing is sent to the broker."
+        description="Replay strategies on past prices, next to simply holding the stock. Nothing is sent to the broker."
       />
       <div className="backtest">
         <AsideBacktest onRun={handleBacktestRun} running={loading} />
         <div className="backtest__results">
-          {result || loading ? (
+          {loading ? (
+            <Card>
+              <div className="chart-placeholder">
+                <LoaderSpinner label="Replaying the strategies" showLabel />
+              </div>
+            </Card>
+          ) : result ? (
             <>
-              <KpiCards data={result?.metrics} loading={loading} />
-              <BacktestEquityChart data={result?.equity_curve} loading={loading} />
-              <BacktestTradesTable trades={result?.trades} loading={loading} />
+              <BacktestSummary result={result} />
+              <BacktestEquityChart result={result} />
+              <BacktestTradesTable strategies={result.strategies} />
             </>
           ) : (
             <Card>
               <EmptyState doodle={ArrowIcon} title="No backtest yet">
-                Pick a strategy, a ticker and a period on the left, then run the backtest. The
-                result, the equity curve and every trade appear here.
+                Pick one or more strategies, a ticker and a period, then run the backtest. You will
+                see whether they beat simply holding the stock, and every trade they made.
               </EmptyState>
             </Card>
           )}

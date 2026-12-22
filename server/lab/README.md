@@ -355,6 +355,11 @@ python -m lab.stats --report tuning/tuning-2026-12-20.json   # -> tuning-2026-12
   (K. Sheppard); Reality Check studentizovaný není.
 - Diagnostika, ne test: tři dny s největším nadvýnosem v absolutní hodnotě a IR bez
   největšího a bez tří největších – stojí výsledek na pár dnech?
+- Backtest platformy (`services/backtest_engine.py`, stránka Backtest,
+  `POST /api/backtest/run`): až čtyři uložené strategie na jednom tickeru a období přes
+  `lab.engine` se stejnými náklady, denní výnosy a metriky z `lab.metrics`, buy-and-hold
+  jako benchmark a `stats.compare_sharpe` – bootstrapová část vyhodnocení (interval
+  a p-hodnota rozdílu Sharpeho poměrů, Holm přes strategie požadavku, 2 000 vzorků).
 - Výsledek `<zpráva>.stats.json` se nikdy nepřepíše; obsahuje otisk kódu, zprávy
   a výnosů a parametry bootstrapu.
 - Testy: DSR reprodukuje příklad z článku (SR0 = 0,1132, DSR = 0,9004), PSR na minimální
