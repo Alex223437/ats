@@ -13,26 +13,28 @@ const ActiveStrategies = ({ strategies = [], loading }) => (
     {loading ? (
       <SkeletonBlock rows={3} />
     ) : strategies.length > 0 ? (
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Strategy</th>
-            <th>Ticker</th>
-            <th>Last signal</th>
-          </tr>
-        </thead>
-        <tbody>
-          {strategies.map((s) => (
-            <tr key={s.id}>
-              <td>{s.title}</td>
-              <td className="ticker">{s.ticker}</td>
-              <td>
-                <SignalMark action={s.last_signal} />
-              </td>
+      <div className="table-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Ticker</th>
+              <th>Last signal</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {strategies.map((s) => (
+              <tr key={s.id}>
+                <td>{s.title}</td>
+                <td className="ticker">{s.ticker}</td>
+                <td>
+                  <SignalMark action={s.last_signal} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     ) : (
       <EmptyState
         doodle={FlowerIcon}

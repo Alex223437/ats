@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ArrowIcon from '@/assets/svg/arrow.svg?react';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import useBacktestApi from '@/hooks/useBacktestApi';
+import { reasonOf } from '@/utils/errors';
 import { markBacktestDone } from '@/utils/onboarding';
 import './BacktestPage.scss';
 
@@ -26,8 +27,7 @@ const BacktestPage = () => {
       await runBacktest(params);
       markBacktestDone();
     } catch (err) {
-      const detail = err?.response?.data?.detail;
-      toast.error(typeof detail === 'string' ? detail : 'The backtest failed, try another period');
+      toast.error(reasonOf(err, 'The backtest failed, try another period'));
     }
   };
 
@@ -37,9 +37,9 @@ const BacktestPage = () => {
         title="Backtest"
         description="Replay strategies on past prices, next to simply holding the stock. Nothing is sent to the broker."
       />
-      <div className="backtest">
+      <div className="split">
         <AsideBacktest onRun={handleBacktestRun} running={loading} />
-        <div className="backtest__results">
+        <div className="split__main">
           {loading ? (
             <Card>
               <div className="chart-placeholder">

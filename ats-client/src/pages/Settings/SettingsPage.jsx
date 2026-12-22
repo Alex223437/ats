@@ -19,7 +19,7 @@ const SECTIONS = [
   },
   {
     title: 'Trading defaults',
-    text: 'The values a new strategy starts with, so you do not type them every time.',
+    text: 'What a new strategy starts with. You can change it in every strategy.',
     card: <TradingPreferencesCard />,
   },
   {
@@ -30,24 +30,25 @@ const SECTIONS = [
 ];
 
 const SettingsPage = () => (
-  <div className="page settings">
-    <div className="settings__header">
-      <PageHeader
-        title="Settings"
-        description="Your broker connection, notifications, the defaults for new strategies and your account."
-      />
+  <div className="page">
+    <PageHeader
+      title="Settings"
+      description="Your broker connection, notifications, the defaults for new strategies and your account."
+    >
       <SunIcon className="doodle settings__doodle" aria-hidden="true" />
+    </PageHeader>
+    <div className="settings">
+      {SECTIONS.map((section) => (
+        <section key={section.title} className="settings__section" aria-label={section.title}>
+          <div className="settings__intro">
+            <h2 className="card__title">{section.title}</h2>
+            <p className="settings__text">{section.text}</p>
+          </div>
+          {section.card}
+        </section>
+      ))}
     </div>
-    {SECTIONS.map((section) => (
-      <section key={section.title} className="settings__section" aria-label={section.title}>
-        <div className="settings__intro">
-          <h2 className="settings__title">{section.title}</h2>
-          <p className="settings__text">{section.text}</p>
-        </div>
-        {section.card}
-      </section>
-    ))}
-    <p className="settings__version">ATS, automated trading system · v0.1.0</p>
+    <p className="settings__version">ATS, automated trading system, version 0.1.0</p>
   </div>
 );
 

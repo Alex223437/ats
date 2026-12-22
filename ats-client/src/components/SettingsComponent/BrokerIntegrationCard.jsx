@@ -10,8 +10,14 @@ import ConfirmModal from '../ModalComponent/ConfirmModal';
 const PAPER_URL = 'https://paper-api.alpaca.markets';
 
 const BrokerIntegrationCard = () => {
-  const { fetchBroker, updateBroker, disconnectBroker, loadingBroker, updatingBroker, disconnectingBroker } =
-    useSettingsApi();
+  const {
+    fetchBroker,
+    updateBroker,
+    disconnectBroker,
+    loadingBroker,
+    updatingBroker,
+    disconnectingBroker,
+  } = useSettingsApi();
 
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
@@ -33,7 +39,12 @@ const BrokerIntegrationCard = () => {
     e.preventDefault();
     if (!apiKey.trim() || !apiSecret.trim()) return toast.error('Enter the key ID and the secret');
     try {
-      await updateBroker({ broker: 'alpaca', api_key: apiKey.trim(), api_secret: apiSecret.trim(), base_url: baseUrl });
+      await updateBroker({
+        broker: 'alpaca',
+        api_key: apiKey.trim(),
+        api_secret: apiSecret.trim(),
+        base_url: baseUrl,
+      });
       toast.success('Alpaca connected');
       setConnected(true);
       setApiKey('');
@@ -62,59 +73,67 @@ const BrokerIntegrationCard = () => {
       as={connected ? 'section' : 'form'}
       onSubmit={connected ? undefined : handleConnect}
       title="Alpaca"
-      subtitle="The broker ATS sends orders to and reads your account from."
+      actions={
+        !loadingBroker && (
+          <StatusDot tone={connected ? 'positive' : 'neutral'}>
+            {connected ? 'Connected' : 'Not connected'}
+          </StatusDot>
+        )
+      }
     >
       {loadingBroker ? (
         <SkeletonBlock rows={3} />
       ) : connected ? (
-        <div className="broker-connected">
-          <div>
-            <StatusDot tone="positive">Connected</StatusDot>
-            <p className="field__help broker-connected__mode">
-              {paper ? 'Paper account: trades use virtual money.' : 'Live account: trades use real money.'}
-            </p>
+        <>
+          <p className="secondary">
+            {paper
+              ? 'This is a paper account: trades use virtual money.'
+              : 'This is a live account: trades use real money.'}
+          </p>
+          <div className="settings-actions">
+            <button
+              type="button"
+              className="btn btn--danger"
+              onClick={() => setShowModal(true)}
+              disabled={disconnectingBroker}
+            >
+              {disconnectingBroker ? 'Disconnecting…' : 'Disconnect'}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn--danger btn--sm"
-            onClick={() => setShowModal(true)}
-            disabled={disconnectingBroker}
-          >
-            {disconnectingBroker ? 'Disconnecting…' : 'Disconnect'}
-          </button>
-        </div>
+        </>
       ) : (
         <>
           <ol className="settings-steps">
             <li>Sign in at alpaca.markets and open your paper trading account.</li>
-            <li>Under API keys, generate a key. Copy the key ID and the secret, the secret is shown once.</li>
+            <li>
+              Under API keys, generate a key. Copy the key ID and the secret: the secret is shown
+              only once.
+            </li>
             <li>Paste both here and connect.</li>
           </ol>
-          <div className="settings-fields">
-            <div className="form-grid">
-              <Field label="Key ID" htmlFor="alpaca-key">
-                <input
-                  id="alpaca-key"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="PK…"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  disabled={updatingBroker}
-                />
-              </Field>
-              <Field label="Secret" htmlFor="alpaca-secret">
-                <input
-                  id="alpaca-secret"
-                  type="password"
-                  autoComplete="off"
-                  value={apiSecret}
-                  onChange={(e) => setApiSecret(e.target.value)}
-                  disabled={updatingBroker}
-                />
-              </Field>
-            </div>
+          <div className="form-grid form-grid--3">
+            <Field label="Key ID" htmlFor="alpaca-key">
+              <input
+                id="alpaca-key"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="PK…"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                disabled={updatingBroker}
+              />
+            </Field>
+            <Field label="Secret" htmlFor="alpaca-secret">
+              <input
+                id="alpaca-secret"
+                type="password"
+                autoComplete="off"
+                value={apiSecret}
+                onChange={(e) => setApiSecret(e.target.value)}
+                disabled={updatingBroker}
+              />
+            </Field>
             <Field
               label="Address"
               htmlFor="alpaca-url"
@@ -123,7 +142,6 @@ const BrokerIntegrationCard = () => {
               <input
                 id="alpaca-url"
                 type="url"
-                className="mono"
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
                 disabled={updatingBroker}

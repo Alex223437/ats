@@ -1,8 +1,8 @@
 """Rule strategies of the platform: indicator values and buy and sell conditions.
 
 One implementation for the backtest (``services.backtest_engine``) and for the live
-signals (``StrategyService.apply_saved_strategy``: the automation and the dashboard),
-so a backtest tests the rules the automation trades. Before, the two paths disagreed:
+signals of the automation (``StrategyService.apply_saved_strategy``), so a backtest
+tests the rules the automation trades. Before, the two paths disagreed:
 the live one always joined the rules with OR and the backtest with AND, whatever
 ``signal_logic`` said; the SMA rule ignored its value (live) or never held (backtest:
 an unknown column); "Bollinger Bands" compared the close (live) or the lower band

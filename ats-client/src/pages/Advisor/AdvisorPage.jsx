@@ -5,10 +5,12 @@ import { toast } from 'react-hot-toast';
 import PageHeader from '@/components/ui/PageHeader';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
+import ColumnTitle from '@/components/ui/ColumnTitle';
 import Segmented from '@/components/ui/Segmented';
 import EmptyState from '@/components/ui/EmptyState';
 import CircleIcon from '@/assets/svg/circle.svg?react';
 import CrossIcon from '@/assets/svg/cross.svg?react';
+import { reasonOf } from '@/utils/errors';
 import { ratioPercent, date, tone } from '@/utils/format';
 import { fetchAdvisorInfo, requestAdvice } from '../../services/advisorService';
 import { FALLBACK_PRESETS, PRESETS, presetFields, reasonText, strategyName } from './advisorText';
@@ -44,14 +46,18 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
   };
 
   return (
-    <Card as="form" className="advisor-form" title="Your risk" onSubmit={handleSubmit}>
-      <div className="advisor-form__fields">
+    <Card
+      as="form"
+      className="side-form split__side--sticky"
+      title="Your risk"
+      onSubmit={handleSubmit}
+    >
+      <div className="side-form__fields">
         <Segmented
           label="Risk profile"
           options={PRESETS}
           value={preset}
           onChange={choosePreset}
-          size="sm"
           block
         />
         <Field
@@ -107,7 +113,11 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
             <span className="input-unit__text">%</span>
           </div>
         </Field>
-        <Field label="Yearly volatility at most" htmlFor="advisor-volatility" help="Optional.">
+        <Field
+          label="Yearly volatility at most"
+          htmlFor="advisor-volatility"
+          hint="How much the capital may swing in a year. Leave it empty for no limit."
+        >
           <div className="input-unit">
             <input
               id="advisor-volatility"
@@ -125,7 +135,7 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
       </div>
       <button
         type="submit"
-        className="btn btn--primary btn--block advisor-form__run"
+        className="btn btn--primary btn--block side-form__submit"
         disabled={running}
       >
         <Compass aria-hidden="true" />
@@ -141,8 +151,8 @@ const Recommendation = ({ result }) => {
   const years = result.profile.horizon_years;
   const limit = share(result.profile.max_drawdown);
   return (
-    <Card title="Recommendation" className="advice">
-      <p className="advice__pick">
+    <Card title="Recommendation">
+      <p className="lead">
         {r.strategy === 'cash' ? (
           'Keep the money in cash'
         ) : (
@@ -158,34 +168,44 @@ const Recommendation = ({ result }) => {
       </p>
       <p className="advice__reason">{reasonText(r)}</p>
       {pick && (
-        <div className="advice__stats">
-          <div className="advice__stat">
-            <span>
+        <dl className="advice__stats">
+          <div>
+            <dt>
               Median after {years} {years === 1 ? 'year' : 'years'}
-            </span>
-            <strong className={tone(pick.horizon_return.median)}>
+            </dt>
+            <dd className={tone(pick.horizon_return.median)}>
               {ratioPercent(pick.horizon_return.median, { digits: 1, signed: true })}
-            </strong>
+            </dd>
           </div>
-          <div className="advice__stat">
-            <span>Bad case, 1 in 20</span>
-            <strong className={tone(pick.horizon_return.p05)}>
+          <div>
+            <dt>Bad case, 1 in 20</dt>
+            <dd className={tone(pick.horizon_return.p05)}>
               {ratioPercent(pick.horizon_return.p05, { digits: 1, signed: true })}
-            </strong>
+            </dd>
           </div>
-          <div className="advice__stat">
-            <span>Chance of a loss</span>
-            <strong>{chance(pick.probability_of_loss)}</strong>
+          <div>
+            <dt>Chance of a loss</dt>
+            <dd>{chance(pick.probability_of_loss)}</dd>
           </div>
-          <div className="advice__stat">
-            <span>Chance of a fall over {limit}</span>
-            <strong>{chance(pick.drawdown.probability_beyond_limit)}</strong>
+          <div>
+            <dt>Chance of a fall over {limit}</dt>
+            <dd>{chance(pick.drawdown.probability_beyond_limit)}</dd>
           </div>
-        </div>
+        </dl>
       )}
     </Card>
   );
 };
+
+const COLUMNS = [
+  ['Share', 'The part of your capital in the strategy, the rest stays in cash.'],
+  ['Median', 'Half of the simulated futures end above this result, half below.'],
+  ['Bad case', 'Only 1 in 20 simulated futures ends below this result.'],
+  ['Loss', 'Chance of ending with less money than you started with.'],
+  ['Fall over limit', 'Chance that the capital falls further than you can bear on the way.'],
+  ['Best', 'On how many futures it ends above all the other strategies.'],
+  ['Beats holding', 'On how many futures it ends above simply holding the market.'],
+];
 
 const Candidates = ({ result }) => (
   <Card
@@ -193,17 +213,15 @@ const Candidates = ({ result }) => (
     subtitle="Each with the largest share of capital that keeps within your limit, the rest in cash"
   >
     <div className="table-scroll">
-      <table className="table">
+      <table className="table table--wide candidates">
         <thead>
           <tr>
             <th>Strategy</th>
-            <th className="num">Share</th>
-            <th className="num">Median</th>
-            <th className="num">Bad case</th>
-            <th className="num">Loss</th>
-            <th className="num">Fall over limit</th>
-            <th className="num">Best</th>
-            <th className="num">Beats buy-and-hold</th>
+            {COLUMNS.map(([title, hint]) => (
+              <th className="num" key={title}>
+                <ColumnTitle hint={hint}>{title}</ColumnTitle>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -231,7 +249,7 @@ const Candidates = ({ result }) => (
         </tbody>
       </table>
     </div>
-    <p className="advisor__note">
+    <p className="note">
       {result.method.reps.toLocaleString('en-US')} simulated futures of{' '}
       {result.profile.horizon_years} years, resampled in blocks of about a month from the days{' '}
       {date(result.source.evaluation.first)} to {date(result.source.evaluation.last)}. On those days
@@ -250,9 +268,7 @@ const AdvisorPage = () => {
   useEffect(() => {
     fetchAdvisorInfo()
       .then(setInfo)
-      .catch((err) =>
-        setUnavailable(err?.response?.data?.detail || 'The advisor is not available right now.')
-      );
+      .catch((err) => setUnavailable(reasonOf(err, 'The advisor is not available right now.')));
   }, []);
 
   const handleSubmit = async (profile) => {
@@ -260,7 +276,7 @@ const AdvisorPage = () => {
     try {
       setResult(await requestAdvice(profile));
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'The advisor could not answer, try other limits');
+      toast.error(reasonOf(err, 'The advisor could not answer, try other limits'));
     } finally {
       setRunning(false);
     }
@@ -286,13 +302,13 @@ const AdvisorPage = () => {
           </EmptyState>
         </Card>
       ) : (
-        <div className="advisor">
+        <div className="split">
           <ProfileForm
             presets={info?.presets || FALLBACK_PRESETS}
             onSubmit={handleSubmit}
             running={running}
           />
-          <div className="advisor__results">
+          <div className="split__main">
             {result ? (
               <>
                 <Recommendation result={result} />
@@ -301,8 +317,8 @@ const AdvisorPage = () => {
             ) : (
               <Card>
                 <EmptyState doodle={CircleIcon} title="No recommendation yet">
-                  Pick a profile or set your own limits on the left, then ask for a recommendation.
-                  It takes a few seconds: the advisor simulates thousands of possible futures.
+                  Pick a profile or set your own limits, then ask for a recommendation. It takes a
+                  few seconds: the advisor simulates thousands of possible futures.
                 </EmptyState>
               </Card>
             )}

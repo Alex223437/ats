@@ -1,104 +1,124 @@
+/* What a group of settings is for on the left, its card on the right, on the grid of the
+   other pages. */
 .settings {
-  max-width: 1120px;
-
-  &__header {
-    position: relative;
-  }
-
-  &__doodle {
-    position: absolute;
-    right: 0;
-    top: -16px;
-    width: 88px;
-    height: 88px;
-    color: var(--text-3);
-  }
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
 
   &__section {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 32px;
-    padding: 32px 0;
-    border-top: 1px solid var(--line);
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    gap: var(--gap);
   }
 
-  &__title {
-    font-size: 16px;
-    line-height: 24px;
-    font-weight: 500;
+  /* The title is on the first line of the card next to it. */
+  &__intro {
+    padding: calc(var(--pad) + 1px) var(--gap) 0 0;
   }
 
   &__text {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: var(--fs-label);
+    line-height: 20px;
     color: var(--text-2);
+    text-wrap: pretty;
+  }
+
+  &__doodle {
+    width: auto;
+    height: 64px;
+    color: var(--text-3);
   }
 
   &__version {
-    padding-top: 24px;
-    font-size: 12px;
+    margin-top: 32px;
+    font-size: var(--fs-caption);
+    line-height: 20px;
     color: var(--text-3);
-    border-top: 1px solid var(--line);
   }
-}
-
-.settings-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
 }
 
 .settings-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  margin-top: 20px;
+  gap: 16px;
+  margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+
+  /* What the group has to say besides its button. */
+  &__note {
+    margin-right: auto;
+    font-size: var(--fs-label);
+    line-height: 20px;
+    color: var(--text-3);
+  }
 }
 
 .settings-steps {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   margin-bottom: 20px;
   padding-left: 20px;
-  font-size: 13px;
-  color: var(--text-2);
   list-style: decimal;
+  color: var(--text-2);
+
+  li {
+    padding-left: 4px;
+  }
+
+  li::marker {
+    color: var(--text-3);
+  }
 }
 
 .settings-checks {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   border: 0;
 
   legend {
-    margin-bottom: 12px;
+    margin-bottom: 8px;
   }
 
-  &:disabled {
-    opacity: 0.5;
+  .check {
+    display: flex;
+    margin-top: 8px;
   }
-}
 
-.broker-connected {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-
-  &__mode {
-    margin-top: 6px;
+  &:disabled .check {
+    color: var(--text-3);
+    cursor: not-allowed;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
+  .settings {
+    gap: 32px;
+  }
+
   .settings__section {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 
+  .settings__intro {
+    padding: 0;
+  }
+}
+
+/* Two fields in a row: an address does not fit in a third of the card. */
+@media (min-width: 721px) and (max-width: 960px) {
+  .settings .form-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings .form-grid__wide {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 720px) {
   .settings__doodle {
     display: none;
   }

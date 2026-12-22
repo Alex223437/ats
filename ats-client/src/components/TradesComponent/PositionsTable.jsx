@@ -10,9 +10,9 @@ const PositionsTable = ({ positions, loading, onClose }) => {
   const [closing, setClosing] = useState(null);
 
   return (
-    <Card title="Positions" subtitle="What you hold now, valued at the last price.">
+    <Card title="Positions" subtitle="What you hold now, valued at the last price">
       {loading ? (
-        <SkeletonBlock />
+        <SkeletonBlock rows={4} />
       ) : positions && positions.length > 0 ? (
         <div className="table-scroll">
           <table className="table">
@@ -38,12 +38,18 @@ const PositionsTable = ({ positions, loading, onClose }) => {
                   <td className="num">{money(pos.avg_entry_price)}</td>
                   <td className="num">{money(pos.current_price)}</td>
                   <td className="num">{money(Number(pos.qty) * Number(pos.current_price))}</td>
-                  <td className={`num ${tone(pos.unrealized_pl)}`}>{signedMoney(pos.unrealized_pl)}</td>
+                  <td className={`num ${tone(pos.unrealized_pl)}`}>
+                    {signedMoney(pos.unrealized_pl)}
+                  </td>
                   <td className={`num ${tone(pos.unrealized_plpc)}`}>
                     {ratioPercent(pos.unrealized_plpc, { signed: true })}
                   </td>
                   <td className="actions">
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setClosing(pos.symbol)}>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => setClosing(pos.symbol)}
+                    >
                       Close
                     </button>
                   </td>

@@ -49,12 +49,13 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
             </Link>
           }
         >
-          Connect your Alpaca paper account in settings to trade and see your balance here.
+          Connect your Alpaca paper account to trade and to see your balance here.
         </EmptyState>
       </Card>
     );
   }
 
+  const active = broker.account_status === 'ACTIVE';
   const rows = [
     ['Cash', money(broker.cash)],
     ['Buying power', money(broker.buying_power)],
@@ -78,7 +79,9 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
           </button>
         }
       >
-        <StatusDot tone="positive">Alpaca · {label(broker.account_status)}</StatusDot>
+        <StatusDot tone={active ? 'positive' : 'accent'}>
+          {active ? 'Connected to Alpaca' : `Alpaca: ${label(broker.account_status)}`}
+        </StatusDot>
         <p className="broker__label">Portfolio value</p>
         <p className="broker__value num">{money(broker.portfolio_value)}</p>
         <dl className="broker__rows">

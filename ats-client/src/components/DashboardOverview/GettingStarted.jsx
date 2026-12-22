@@ -13,6 +13,22 @@ const read = (key) => {
   }
 };
 
+/** Opens the page of a step, or puts the cursor where the step is done on this page. */
+const StepAction = ({ to, focus, label }) =>
+  to ? (
+    <Link to={to} className="btn btn--secondary btn--sm">
+      {label}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      className="btn btn--secondary btn--sm"
+      onClick={() => document.getElementById(focus)?.focus()}
+    >
+      {label}
+    </button>
+  );
+
 /** First steps for a new user, each done step checked off from the data the dashboard has. */
 const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy }) => {
   const [hidden, setHidden] = useState(() => read(HIDDEN_KEY));
@@ -22,25 +38,26 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
     {
       done: brokerConnected,
       title: 'Connect your Alpaca paper account',
-      text: 'ATS trades through Alpaca. A paper account trades with virtual money, nothing real is at risk.',
+      text: 'ATS trades through Alpaca. A paper account uses virtual money, nothing real is at risk.',
       action: { to: '/settings', label: 'Open settings' },
     },
     {
       done: hasTickers,
       title: 'Add tickers to your watchlist',
-      text: 'Use the watchlist on this page. Charts, strategies and backtests work with these tickers.',
-    },
-    {
-      done: hasRunningStrategy,
-      title: 'Create a strategy and start it',
-      text: 'A strategy checks your tickers on a schedule and tells you when its buy or sell rules are met.',
-      action: { to: '/strategy', label: 'Create a strategy' },
+      text: 'The chart, your strategies and the backtests work with these tickers.',
+      action: { focus: 'watchlist-add', label: 'Add a ticker' },
     },
     {
       done: backtested,
-      title: 'Test a strategy on past prices',
-      text: 'A backtest shows how the strategy would have traded before you let it run.',
-      action: { to: '/backtest', label: 'Run a backtest' },
+      title: 'Create a strategy and test it',
+      text: 'A backtest shows how it would have traded in the past, next to simply holding the stock.',
+      action: { to: '/strategy', label: 'Create a strategy' },
+    },
+    {
+      done: hasRunningStrategy,
+      title: 'Start the strategy',
+      text: 'It checks your tickers on a schedule and tells you when its rules are met.',
+      action: { to: '/strategy', label: 'Go to strategies' },
     },
   ];
 
@@ -67,9 +84,11 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
             {doneCount} of {steps.length} done
           </p>
         </div>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={hide}>
-          Hide
-        </button>
+        <div className="card__actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={hide}>
+            Hide
+          </button>
+        </div>
       </div>
       <ol className="getting-started__steps">
         {steps.map((step, index) => (
@@ -82,11 +101,11 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
                 {step.title}
                 {step.done && <span className="visually-hidden"> (done)</span>}
               </p>
-              <p className="getting-started__text">{step.text}</p>
-              {step.action && !step.done && (
-                <Link to={step.action.to} className="btn btn--secondary btn--sm">
-                  {step.action.label}
-                </Link>
+              {!step.done && (
+                <>
+                  <p className="getting-started__text">{step.text}</p>
+                  <StepAction {...step.action} />
+                </>
               )}
             </div>
           </li>

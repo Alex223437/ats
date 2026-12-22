@@ -1,30 +1,44 @@
+/* The list, the editor, and what the selected strategy is doing. */
 .strategies {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 280px;
-  gap: 24px;
+  grid-template-columns: var(--rail) minmax(0, 1fr) var(--rail);
+  grid-template-areas: 'list editor details';
+  gap: var(--gap);
   align-items: start;
 
+  .strategy-list {
+    grid-area: list;
+  }
+
+  .editor {
+    grid-area: editor;
+  }
+
+  &__details {
+    grid-area: details;
+  }
+
+  .strategy-list,
   &__details {
     position: sticky;
-    top: 80px;
+    top: calc(var(--topbar) + var(--gap));
   }
 }
 
 .facts {
-  display: flex;
-  flex-direction: column;
   margin-top: 16px;
 
   div {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 8px 0;
+    gap: 16px;
+    min-height: 44px;
     border-top: 1px solid var(--line);
   }
 
   dt {
-    color: var(--text-3);
+    color: var(--text-2);
   }
 
   dd {
@@ -37,16 +51,17 @@
 }
 
 .last-signals {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 12px;
   border-top: 1px solid var(--line);
 
   li {
     display: flex;
+    align-items: center;
     justify-content: space-between;
+    min-height: 44px;
+
+    & + li {
+      border-top: 1px solid var(--line);
+    }
   }
 }
 
@@ -54,52 +69,60 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .how-it-works {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  font-size: 13px;
+  gap: 16px;
   color: var(--text-2);
 
   li {
     display: flex;
-    gap: 10px;
+    gap: 12px;
   }
 
   &__step {
     display: grid;
     place-items: center;
     flex: none;
-    width: 20px;
-    height: 20px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-2);
+    width: 24px;
+    height: 24px;
+    font-size: var(--fs-caption);
+    line-height: 20px;
     border: 1px solid var(--line-strong);
     border-radius: 50%;
   }
+
+  &__doodle {
+    display: block;
+    width: auto;
+    height: 32px;
+    color: var(--text-3);
+  }
 }
 
-@media (max-width: 1280px) {
+/* Two columns: what a strategy is doing stays next to its name, not below the long editor. */
+@media (max-width: 1360px) {
   .strategies {
-    grid-template-columns: 240px minmax(0, 1fr);
-  }
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    grid-template-areas:
+      'list editor'
+      'details editor';
+    grid-template-rows: auto 1fr;
 
-  .strategies__details {
-    position: static;
-    grid-column: 2;
+    .strategy-list,
+    &__details {
+      position: static;
+    }
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .strategies {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .strategies__details {
-    grid-column: auto;
+    grid-template-areas: 'list' 'details' 'editor';
+    grid-template-rows: none;
   }
 }

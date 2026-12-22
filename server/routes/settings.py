@@ -1,39 +1,36 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+
 from database import get_db
-from models import User, UserPreferences
+from models import User
 from routes.auth import get_current_user
 from schemas.preferences import NotificationSettings
+from services.account_service import preferences_of
 
 settings_router = APIRouter(prefix="/settings", tags=["Settings"])
 
+
 @settings_router.get("/notifications", response_model=NotificationSettings)
 def get_notification_settings(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
 ):
-    prefs = db.query(UserPreferences).filter_by(user_id=user.id).first()
-    if not prefs:
-        raise HTTPException(status_code=404, detail="User preferences not found")
-    return NotificationSettings(**prefs.__dict__)
+    prefs = preferences_of(user.id, db)
+    return NotificationSettings(
+        **{field: getattr(prefs, field) for field in NotificationSettings.model_fields}
+    )
 
 
 @settings_router.post("/notifications")
 def update_notification_settings(
     settings: NotificationSettings,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
 ):
-    prefs = db.query(UserPreferences).filter_by(user_id=user.id).first()
-    if not prefs:
-        raise HTTPException(status_code=404, detail="User preferences not found")
-
-    prefs.email_alerts_enabled = settings.email_alerts_enabled
-    prefs.notify_on_signal = settings.notify_on_signal
-    prefs.notify_on_order_filled = settings.notify_on_order_filled
-    prefs.notify_on_error = settings.notify_on_error
-
+    prefs = preferences_of(user.id, db)
+    for field, value in settings.model_dump().items():
+        setattr(prefs, field, value)
     db.commit()
-    db.refresh(prefs)
-
     return {"success": True, "message": "Notification settings updated"}

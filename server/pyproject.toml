@@ -24,6 +24,9 @@ include = [
     "schemas/backtest.py",
     "services/advisor_service.py",
     "services/walkforward_service.py",
+    "services/account_service.py",
+    "routes/preferences.py",
+    "routes/settings.py",
     "routes/advisor.py",
     "data/automation_data.py",
 ]

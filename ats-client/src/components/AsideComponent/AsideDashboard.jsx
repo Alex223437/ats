@@ -2,28 +2,23 @@ import { useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { addUserStock, removeUserStock } from '@/services/stockService';
-import allTickers from '@/data/tickers.json';
+import { isTicker, suggestTickers, tickerName } from '@/utils/tickers';
 import Card from '@/components/ui/Card';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import './AsideLayout.scss';
-
-const names = new Map(allTickers.map((t) => [t.ticker, t.name]));
 
 /** The watchlist: tickers the dashboard, the strategies and the backtests work with. */
 const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, loading }) => {
   const [newStock, setNewStock] = useState('');
 
-  const suggestions = useMemo(() => {
-    const value = newStock.trim().toUpperCase();
-    if (value.length < 1 || names.get(value)) return [];
-    return allTickers.filter((t) => t.ticker.startsWith(value)).slice(0, 8);
-  }, [newStock]);
+  const suggestions = useMemo(() => suggestTickers(newStock), [newStock]);
 
   const addStock = async (raw) => {
     const ticker = raw.toUpperCase().trim();
     if (!ticker) return;
     if (stocks.includes(ticker)) return toast.error(`${ticker} is already in your watchlist`);
-    if (!names.has(ticker)) return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
+    if (!isTicker(ticker))
+      return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
     try {
       await addUserStock(ticker);
       setStocks((prev) => [...prev, ticker]);
@@ -56,11 +51,16 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
       {loading ? (
         <SkeletonBlock rows={4} />
       ) : stocks.length === 0 ? (
-        <p className="watchlist__empty">Add a ticker, for example SPY for the S&amp;P 500 or AAPL for Apple.</p>
+        <p className="watchlist__empty">
+          Tickers you want to follow, for example SPY for the S&amp;P 500 or AAPL for Apple.
+        </p>
       ) : (
         <ul className="watchlist__list">
           {stocks.map((stock) => (
-            <li key={stock} className={`watchlist__row${selectedStock === stock ? ' is-selected' : ''}`}>
+            <li
+              key={stock}
+              className={`watchlist__row${selectedStock === stock ? ' is-selected' : ''}`}
+            >
               <button
                 type="button"
                 className="watchlist__select"
@@ -68,7 +68,9 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
                 aria-pressed={selectedStock === stock}
               >
                 <span className="ticker">{stock}</span>
-                <span className="watchlist__name">{names.get(stock) || ''}</span>
+                <span className="watchlist__name" title={tickerName(stock)}>
+                  {tickerName(stock)}
+                </span>
               </button>
               <button
                 type="button"
@@ -91,20 +93,25 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
         <input
           id="watchlist-add"
           type="text"
-          placeholder="Add ticker"
+          placeholder="Ticker or company"
           value={newStock}
           onChange={(e) => setNewStock(e.target.value.toUpperCase())}
         />
-        <button type="submit" className="btn btn--secondary" aria-label="Add ticker" disabled={!newStock.trim()}>
+        <button
+          type="submit"
+          className="btn btn--secondary"
+          aria-label="Add ticker"
+          disabled={!newStock.trim()}
+        >
           <Plus aria-hidden="true" />
         </button>
         {suggestions.length > 0 && (
-          <ul className="watchlist__suggestions" role="listbox">
+          <ul className="suggestions" role="listbox">
             {suggestions.map((s) => (
               <li key={s.ticker}>
                 <button type="button" onClick={() => addStock(s.ticker)}>
                   <span className="ticker">{s.ticker}</span>
-                  <span className="watchlist__name">{s.name}</span>
+                  <span className="suggestions__name">{s.name}</span>
                 </button>
               </li>
             ))}

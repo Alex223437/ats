@@ -1,17 +1,38 @@
 from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi.responses import JSONResponse
 import asyncio
+from datetime import date, timedelta
 from sqlalchemy.orm import Session
 from services.data_analysis_service import DataAnalysisService
-from services.strategy_service import StrategyService
 from data.market_data import MarketData
 from database import get_db
+from models.signal_log import SignalLog
 from models.strategy import Strategy
 from models.user import User
 from models.strategy_ticker import StrategyTicker
 from routes.auth import get_current_user  
 
 stock_router = APIRouter()
+
+# A little more than the 252 trading days of the longest range of the dashboard chart.
+DAILY_HISTORY = timedelta(days=370)
+
+
+def daily_bars(ticker: str):
+    """A year of daily bars: the chart and the overview of the dashboard share one download."""
+    start = date.today() - DAILY_HISTORY
+    return MarketData.download_data(ticker, 1, "day", from_date=str(start))
+
+
+def last_signal(strategy_id: int, ticker: str, db: Session) -> str | None:
+    """What a strategy said about a ticker at its last check."""
+    log = (
+        db.query(SignalLog)
+        .filter(SignalLog.strategy_id == strategy_id, SignalLog.ticker == ticker)
+        .order_by(SignalLog.created_at.desc())
+        .first()
+    )
+    return log.action.upper() if log and log.action else None
 
 
 @stock_router.get("/api/data/{ticker}")
@@ -22,7 +43,7 @@ async def get_stock_data(
 ):
     try:
         if raw:
-            result = await asyncio.to_thread(MarketData.download_data, ticker, 1, 'day')
+            result = await asyncio.to_thread(daily_bars, ticker)
         else:
             result = await asyncio.to_thread(DataAnalysisService.get_strategy_result, ticker, strategy_id)
 
@@ -103,7 +124,7 @@ def get_stock_overview(
                 .first()
             )
 
-            data = MarketData.download_data(ticker)
+            data = daily_bars(ticker)
             if data is None or data.empty:
                 continue
 
@@ -114,15 +135,7 @@ def get_stock_overview(
 
             if strategy_link:
                 strategy_title = strategy_link.title
-                result = StrategyService.apply_saved_strategy(data, strategy_link.id, db)
-                if result is not None and not result.empty:
-                    last = result.iloc[-1]
-                    if last.get("Buy_Signal"):
-                        signal = "BUY"
-                    elif last.get("Sell_Signal"):
-                        signal = "SELL"
-                    else:
-                        signal = "HOLD"
+                signal = last_signal(strategy_link.id, ticker, db)
 
             response.append({
                 "symbol": ticker,

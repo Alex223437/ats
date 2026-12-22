@@ -1,5 +1,5 @@
 import Card from '@/components/ui/Card';
-import Hint from '@/components/ui/Hint';
+import ColumnTitle from '@/components/ui/ColumnTitle';
 import EmptyState from '@/components/ui/EmptyState';
 import SignalMark from '@/components/ui/SignalMark';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
@@ -8,9 +8,9 @@ import { money, number } from '@/utils/format';
 
 const TITLE = 'Market overview';
 const HINT =
-  'The last price of every ticker in your watchlist with two common indicators and the signal they give together.';
+  'The last closing price of every ticker in your watchlist, two common indicators, and what the running strategy that watches it said last.';
 
-const TickerOverview = ({ tickers = [], loading = false }) => {
+const TickerOverview = ({ tickers = [], watched = 0, loading = false }) => {
   const rows = Array.isArray(tickers) ? tickers.filter((t) => t && typeof t === 'object') : [];
 
   if (loading) {
@@ -24,9 +24,15 @@ const TickerOverview = ({ tickers = [], loading = false }) => {
   if (rows.length === 0) {
     return (
       <Card title={TITLE} hint={HINT}>
-        <EmptyState doodle={StarIcon} title="Nothing to show yet" compact>
-          Add tickers to your watchlist and their prices and indicators appear here.
-        </EmptyState>
+        {watched > 0 ? (
+          <EmptyState doodle={StarIcon} title="No prices right now" compact>
+            The price service did not answer. Open the page again in a few minutes.
+          </EmptyState>
+        ) : (
+          <EmptyState doodle={StarIcon} title="Nothing to show yet" compact>
+            Add tickers to your watchlist, their prices and indicators appear here.
+          </EmptyState>
+        )}
       </Card>
     );
   }
@@ -40,18 +46,14 @@ const TickerOverview = ({ tickers = [], loading = false }) => {
               <th>Ticker</th>
               <th className="num">Price</th>
               <th className="num">
-                RSI{' '}
-                <Hint>
-                  Relative strength index, 0 to 100. Above 70 the price has risen fast and is often
-                  read as overbought, below 30 as oversold.
-                </Hint>
+                <ColumnTitle hint="Relative strength index, 0 to 100. Above 70 the price has risen fast and is often read as overbought, below 30 as oversold.">
+                  RSI
+                </ColumnTitle>
               </th>
               <th className="num">
-                EMA 10{' '}
-                <Hint>
-                  Average price of the last 10 days, weighted towards the most recent ones. A price
-                  above it points to an upward trend.
-                </Hint>
+                <ColumnTitle hint="Average price of the last 10 days, weighted towards the most recent ones. A price above it points to an upward trend.">
+                  EMA 10
+                </ColumnTitle>
               </th>
               <th>Signal</th>
             </tr>

@@ -103,14 +103,14 @@ def _exits(strategy: Any, notes: list[str]) -> tuple[float | None, float | None]
         return None, None
     if strategy.sl_tp_is_percent is False:
         notes.append(
-            "Stop-loss and take-profit in dollars are not simulated; "
+            "Stop loss and take profit in dollars are not simulated; "
             "set them in percent to test them."
         )
         return None, None
     if stop is not None and stop >= 100:
         stop = None
     notes.append(
-        "After a stop-loss or take-profit it waits for the opposite signal before re-entering."
+        "After a stop loss or take profit it waits for the opposite signal before re-entering."
     )
     return (stop / 100 if stop else None), (take / 100 if take else None)
 

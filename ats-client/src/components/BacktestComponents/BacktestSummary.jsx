@@ -1,5 +1,5 @@
 import Card from '@/components/ui/Card';
-import Hint from '@/components/ui/Hint';
+import ColumnTitle from '@/components/ui/ColumnTitle';
 import Verdict from '@/components/ui/Verdict';
 import { SeriesKey } from '@/components/ui/GrowthChart';
 import { date, isNumber, number, percent, ratioPercent, tone } from '@/utils/format';
@@ -16,6 +16,10 @@ const HEADERS = [
   ['In the market', 'Share of the time with an open position.'],
   ['Trades', 'Finished round trips, a buy and its sell.'],
   ['Win rate', 'Share of trades that ended with a profit.'],
+  [
+    'Against holding',
+    'The gap in the Sharpe ratio to buy and hold, and the range it would fall in for 95% of resampled histories. When the range includes zero, luck can explain the gap.',
+  ],
 ];
 
 /** The answer in words, then every strategy next to buy and hold. */
@@ -25,29 +29,18 @@ const BacktestSummary = ({ result }) => {
     [s.error, ...(s.notes || [])].filter(Boolean).map((text) => ({ title: s.title, text }))
   );
   return (
-    <Card
-      title={`${result.ticker} from ${date(result.first_day)} to ${date(result.last_day)}`}
-      className="bt-summary"
-    >
-      <p className="bt-summary__answer">{summarize(result)}</p>
+    <Card title={`${result.ticker} from ${date(result.first_day)} to ${date(result.last_day)}`}>
+      <p className="lead">{summarize(result)}</p>
       <div className="table-scroll">
-        <table className="table">
+        <table className="table table--wide">
           <thead>
             <tr>
               <th>Strategy</th>
               {HEADERS.map(([title, hint]) => (
                 <th className="num" key={title}>
-                  {title} <Hint>{hint}</Hint>
+                  <ColumnTitle hint={hint}>{title}</ColumnTitle>
                 </th>
               ))}
-              <th className="num">
-                Against holding{' '}
-                <Hint>
-                  The gap in the Sharpe ratio to buy and hold, and the range it would fall in for
-                  95% of resampled histories. When the range includes zero, luck can explain the
-                  gap.
-                </Hint>
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -83,7 +76,7 @@ const BacktestSummary = ({ result }) => {
         </table>
       </div>
       {remarks.length > 0 && (
-        <ul className="bt-summary__remarks">
+        <ul className="bt-remarks">
           {remarks.map(({ title, text }) => (
             <li key={title + text}>
               <strong>{title}.</strong> {text}
@@ -91,7 +84,7 @@ const BacktestSummary = ({ result }) => {
           ))}
         </ul>
       )}
-      <p className="bt-summary__note">
+      <p className="note">
         Orders fill at the next open with {percent(result.assumptions.slippage_bps / 100)} slippage,
         on prices adjusted for splits and dividends. The more variants you try on the same period,
         the more likely one looks good by luck.

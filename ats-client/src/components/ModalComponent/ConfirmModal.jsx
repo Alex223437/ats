@@ -36,10 +36,17 @@ const ConfirmModal = ({
         </h2>
         {message && <p className="modal__text">{message}</p>}
         <div className="modal__actions">
-          <button ref={cancelRef} className="btn btn--secondary" onClick={onCancel} disabled={loading}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="btn btn--secondary"
+            onClick={onCancel}
+            disabled={loading}
+          >
             {cancelText}
           </button>
           <button
+            type="button"
             className={`btn ${tone === 'danger' ? 'btn--danger' : 'btn--primary'}`}
             onClick={onConfirm}
             disabled={loading}

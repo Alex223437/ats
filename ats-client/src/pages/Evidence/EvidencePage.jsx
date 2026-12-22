@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import PageHeader from '@/components/ui/PageHeader';
 import Card from '@/components/ui/Card';
-import Hint from '@/components/ui/Hint';
+import ColumnTitle from '@/components/ui/ColumnTitle';
 import Segmented from '@/components/ui/Segmented';
 import EmptyState from '@/components/ui/EmptyState';
 import GrowthChart, { SeriesKey } from '@/components/ui/GrowthChart';
@@ -52,15 +52,15 @@ const Results = ({ evidence }) => {
   const { benchmark, evaluation } = evidence;
   return (
     <Card title={`${date(evaluation.first)} to ${date(evaluation.last)}`}>
-      <p className="evidence__answer">{answer(evidence)}</p>
+      <p className="lead">{answer(evidence)}</p>
       <div className="table-scroll">
-        <table className="table">
+        <table className="table table--wide">
           <thead>
             <tr>
               <th>Strategy</th>
               {HEADERS.map(([title, hint]) => (
                 <th className="num" key={title}>
-                  {title} <Hint>{hint}</Hint>
+                  <ColumnTitle hint={hint}>{title}</ColumnTitle>
                 </th>
               ))}
             </tr>
@@ -94,7 +94,7 @@ const Results = ({ evidence }) => {
           </tbody>
         </table>
       </div>
-      <p className="evidence__note">
+      <p className="note">
         The same money in each of {evidence.universe.length} instruments, orders filled at the next
         open with {percent(evidence.slippage_bps / 100)} slippage, on prices adjusted for splits and
         dividends. Past results do not promise future ones; this is not investment advice.
@@ -124,6 +124,20 @@ const Growth = ({ evidence }) => {
   );
 };
 
+/** A year that earned more than buy and hold: not by the shade of its cell alone. */
+const Ahead = () => (
+  <svg
+    className="evidence-years__mark"
+    viewBox="0 0 8 8"
+    width="8"
+    height="8"
+    role="img"
+    aria-label="ahead of buy and hold"
+  >
+    <path d="M4 1 7.5 7h-7z" fill="currentColor" />
+  </svg>
+);
+
 /** Yearly returns; a year ahead of buy and hold is marked. */
 const Years = ({ evidence }) => {
   const { benchmark, evaluation } = evidence;
@@ -132,7 +146,7 @@ const Years = ({ evidence }) => {
   return (
     <Card
       title="Year by year"
-      subtitle={`A shaded year with ▲ earned more than buy and hold. ${years.at(-1)} runs to ${date(evaluation.last)}.`}
+      subtitle={`A shaded year with a triangle earned more than buy and hold. ${years.at(-1)} runs to ${date(evaluation.last)}.`}
     >
       <div className="table-scroll">
         <table className="table evidence-years">
@@ -157,11 +171,7 @@ const Years = ({ evidence }) => {
                   const ahead = item !== benchmark && value > benchmark.per_year[year];
                   return (
                     <td key={year} className={`num ${ahead ? 'is-ahead' : ''}`}>
-                      {ahead && (
-                        <span className="evidence-years__mark" aria-label="ahead of buy and hold">
-                          ▲
-                        </span>
-                      )}
+                      {ahead && <Ahead />}
                       {ratioPercent(value, { digits: 1, signed: true })}
                     </td>
                   );
@@ -217,7 +227,7 @@ const Settings = ({ evidence }) => (
     subtitle="A model that keeps changing its settings has not found anything stable"
   >
     <div className="table-scroll">
-      <table className="table evidence-settings">
+      <table className="table">
         <thead>
           <tr>
             <th>Model</th>
@@ -225,7 +235,9 @@ const Settings = ({ evidence }) => (
             <th>Settings</th>
             <th className="num">Looks ahead</th>
             <th className="num">
-              Buys above <Hint>The predicted chance of a rise a position needs.</Hint>
+              <ColumnTitle hint="The predicted chance of a rise a position needs.">
+                Buys above
+              </ColumnTitle>
             </th>
             <th className="num">Shorts</th>
           </tr>

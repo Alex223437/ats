@@ -1,9 +1,8 @@
 .spinner {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--text-2);
-  font-size: 13px;
 
   &__ring {
     display: block;

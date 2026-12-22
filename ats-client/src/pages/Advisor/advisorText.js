@@ -41,11 +41,11 @@ export const reasonText = (recommendation) => {
   const { reason, alternative, edge_over_benchmark: edge } = recommendation;
   switch (reason) {
     case 'best':
-      return `It has the best median outcome and ends above buy-and-hold on ${pct(edge)} of the simulated paths.`;
+      return `It has the best median outcome and ends above buy and hold on ${pct(edge)} of the simulated paths.`;
     case 'benchmark_best':
-      return 'Buy-and-hold itself has the best median outcome within your limits.';
+      return 'Buy and hold itself has the best median outcome within your limits.';
     case 'no_reliable_edge':
-      return `${strategyName(alternative)} does better in the median, but ends above buy-and-hold on only ${pct(edge)} of the simulated paths. That is not reliable enough to take on a model instead of simply holding the market.`;
+      return `${strategyName(alternative)} does better in the median, but ends above buy and hold on only ${pct(edge)} of the simulated paths. That is not reliable enough to take on a model instead of simply holding the market.`;
     case 'nothing_fits':
       return 'No strategy keeps within your drawdown limit, not even with 5% of the capital. Keep the money in cash or accept a larger drawdown.';
     case 'no_gain':

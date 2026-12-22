@@ -19,7 +19,7 @@ const StrategySidebar = ({ strategies = [], onSelect, onCreate, selectedStrategy
     {loading ? (
       <SkeletonBlock rows={3} />
     ) : strategies.length === 0 ? (
-      <p className="watchlist__empty">No strategies yet. The editor is ready for your first one.</p>
+      <p className="watchlist__empty">None yet. The editor is ready for your first one.</p>
     ) : (
       <ul className="watchlist__list">
         {strategies.map((strategy) => {
@@ -38,7 +38,7 @@ const StrategySidebar = ({ strategies = [], onSelect, onCreate, selectedStrategy
                     {strategy.is_enabled ? 'Running' : 'Stopped'}
                   </StatusDot>
                   {strategy.tickers?.length > 0 && (
-                    <span className="mono muted">{strategy.tickers.join(' ')}</span>
+                    <span className="strategy-list__tickers">{strategy.tickers.join(', ')}</span>
                   )}
                 </span>
               </button>

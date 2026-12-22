@@ -7,8 +7,8 @@ import { date, dateTime, label, money, number, ratioPercent, tone } from '@/util
 
 const EXITS = {
   signal: 'Sell signal',
-  stop_loss: 'Stop-loss',
-  take_profit: 'Take-profit',
+  stop_loss: 'Stop loss',
+  take_profit: 'Take profit',
   end_of_data: 'End of the period',
 };
 
@@ -58,9 +58,9 @@ export default function BacktestTradesTable({ strategies }) {
               {trades.map((t) => (
                 <tr key={t.entry_time + t.side}>
                   <td>{label(t.side)}</td>
-                  <td className="muted tnum">{when(t.entry_time)}</td>
+                  <td className="secondary tnum">{when(t.entry_time)}</td>
                   <td className="num">{money(t.entry_price)}</td>
-                  <td className="muted tnum">{when(t.exit_time)}</td>
+                  <td className="secondary tnum">{when(t.exit_time)}</td>
                   <td className="num">{money(t.exit_price)}</td>
                   <td className="secondary">
                     {t.exit_reason === 'signal' && t.side === 'short'

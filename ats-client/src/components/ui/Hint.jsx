@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import './ui.scss';
 
-const BUBBLE_WIDTH = 296;
+const BUBBLE_WIDTH = 304;
+const ROOM_ABOVE = 180;
 
 /**
  * A small question mark that explains a term on hover or keyboard focus. The bubble is
@@ -15,8 +16,13 @@ const Hint = ({ children }) => {
 
   const show = () => {
     const rect = ref.current.getBoundingClientRect();
-    const left = Math.min(rect.left - 8, document.documentElement.clientWidth - BUBBLE_WIDTH);
-    setPlace({ left: Math.max(8, left), bottom: window.innerHeight - rect.top + 8 });
+    const left = Math.min(rect.left - 12, document.documentElement.clientWidth - BUBBLE_WIDTH - 8);
+    // Above the mark, and below it when the bubble would be cut off by the top of the window.
+    const side =
+      rect.top < ROOM_ABOVE
+        ? { top: rect.bottom + 8 }
+        : { bottom: window.innerHeight - rect.top + 8 };
+    setPlace({ left: Math.max(8, left), ...side });
   };
   const hide = () => setPlace(null);
 

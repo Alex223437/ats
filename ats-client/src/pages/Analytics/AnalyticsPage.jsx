@@ -34,14 +34,16 @@ const AnalyticsPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
+  const filtered = Object.values(filters).some(Boolean);
+
   return (
     <div className="page">
       <PageHeader
         title="Analytics"
-        description="How your strategies and trades have done. Narrow it down by strategy, ticker or period."
+        description="How your strategies and trades have done, as a whole or for one strategy, ticker or period."
       />
-      <AsideFiltersAnalytics onApply={setFilters} />
       <div className="analytics">
+        <AsideFiltersAnalytics onApply={setFilters} applied={filtered} />
         <KpiCards data={overview.data} loading={overview.loading} />
         <div className="analytics__row">
           <EquityCurveChart data={equityCurve.data} loading={equityCurve.loading} />
@@ -51,7 +53,7 @@ const AnalyticsPage = () => {
             loading={topTickers.loading}
           />
         </div>
-        <TradesTable trades={trades.data} loading={trades.loading} />
+        <TradesTable trades={trades.data} loading={trades.loading} filtered={filtered} />
       </div>
     </div>
   );

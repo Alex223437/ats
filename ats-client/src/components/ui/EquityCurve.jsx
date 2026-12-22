@@ -8,7 +8,7 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
-import { chartAxis, chartGrid, ChartTooltip } from './chart';
+import { chartGrid, ChartTooltip, dateAxis, percentAxis, valueAxis } from './chart';
 import { date, percent, shortDate } from '@/utils/format';
 
 /** Cumulative result in percent over time, with the zero line for reference. */
@@ -22,17 +22,14 @@ const EquityCurve = ({ data, height = 320 }) => (
         </linearGradient>
       </defs>
       <CartesianGrid {...chartGrid} />
-      <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={48} {...chartAxis} />
-      <YAxis
-        orientation="right"
-        tickFormatter={(v) => `${v.toFixed(0)}%`}
-        width={48}
-        {...chartAxis}
-      />
+      <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={48} {...dateAxis} />
+      <YAxis {...percentAxis(data.map((p) => p.pnl))} {...valueAxis} />
       <ReferenceLine y={0} stroke="rgba(237,237,237,0.2)" strokeDasharray="3 3" />
       <Tooltip
         cursor={{ stroke: 'rgba(237,237,237,0.2)', strokeWidth: 1 }}
-        content={<ChartTooltip format={(v) => percent(v, { signed: true })} label={(p) => date(p.date)} />}
+        content={
+          <ChartTooltip format={(v) => percent(v, { signed: true })} label={(p) => date(p.date)} />
+        }
       />
       <Area
         type="linear"

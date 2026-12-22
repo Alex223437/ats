@@ -4,17 +4,17 @@
   z-index: 100;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--gap);
   background: rgba(0, 0, 0, 0.6);
   animation: modal-fade var(--t-med) var(--ease);
 
   &__panel {
     width: 100%;
     max-width: 440px;
-    padding: 24px;
+    padding: var(--pad);
     background: var(--surface);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-float);
     animation: modal-rise var(--t-slow) var(--ease);
   }
@@ -24,7 +24,7 @@
   }
 
   &__title {
-    font-size: 16px;
+    font-size: var(--fs-title);
     line-height: 24px;
     font-weight: 500;
   }
@@ -32,6 +32,7 @@
   &__text {
     margin-top: 8px;
     color: var(--text-2);
+    text-wrap: pretty;
   }
 
   &__actions {
