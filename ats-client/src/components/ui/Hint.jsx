@@ -1,27 +1,35 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
 import './ui.scss';
 
 const BUBBLE_WIDTH = 296;
 
-/** A small question mark that explains a term on hover or keyboard focus. */
+/**
+ * A small question mark that explains a term on hover or keyboard focus. The bubble is
+ * placed against the window, so a scrolling table or a card does not cut it off.
+ */
 const Hint = ({ children }) => {
   const id = useId();
   const ref = useRef(null);
-  const [open, setOpen] = useState(false);
-  const [alignEnd, setAlignEnd] = useState(false);
+  const [place, setPlace] = useState(null);
 
   const show = () => {
-    const rect = ref.current?.getBoundingClientRect();
-    setAlignEnd(Boolean(rect && window.innerWidth - rect.left < BUBBLE_WIDTH + 16));
-    setOpen(true);
+    const rect = ref.current.getBoundingClientRect();
+    const left = Math.min(rect.left - 8, document.documentElement.clientWidth - BUBBLE_WIDTH);
+    setPlace({ left: Math.max(8, left), bottom: window.innerHeight - rect.top + 8 });
   };
-  const hide = () => setOpen(false);
+  const hide = () => setPlace(null);
+
+  useEffect(() => {
+    if (!place) return undefined;
+    window.addEventListener('scroll', hide, { capture: true, passive: true });
+    return () => window.removeEventListener('scroll', hide, { capture: true });
+  }, [place]);
 
   return (
     <span
       ref={ref}
-      className={`hint${alignEnd ? ' hint--end' : ''}${open ? ' is-open' : ''}`}
+      className={`hint${place ? ' is-open' : ''}`}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}
@@ -36,7 +44,7 @@ const Hint = ({ children }) => {
       >
         <CircleHelp aria-hidden="true" />
       </button>
-      <span role="tooltip" id={id} className="hint__bubble">
+      <span role="tooltip" id={id} className="hint__bubble" style={place || undefined}>
         {children}
       </span>
     </span>

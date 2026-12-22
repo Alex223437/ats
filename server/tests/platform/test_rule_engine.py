@@ -11,7 +11,6 @@ import pytest
 
 from lab.features import rsi as wilder_rsi
 from services import rule_engine
-from utils.simulate_rule_strategy import simulate_rule_strategy
 
 
 def _bars(n=400, seed=0):
@@ -151,33 +150,6 @@ def test_value_of_the_sma_rule_counts():
     crossing = rule_engine.apply_rules(bars, [{"indicator": "SMA", "value": 0}], [], "AND")
     wide = rule_engine.apply_rules(bars, [{"indicator": "SMA", "value": 3}], [], "AND")
     assert crossing["Buy_Signal"].sum() > wide["Buy_Signal"].sum()
-
-
-def test_the_backtest_trades_the_signals_of_the_live_path():
-    bars = _bars()
-    strategy = _strategy(
-        [{"indicator": "RSI", "operator": "<", "value": 40}],
-        [{"indicator": "RSI", "operator": ">", "value": 60}],
-    )
-    live = rule_engine.apply_strategy(bars, strategy)
-    trades, equity, _, _ = simulate_rule_strategy(strategy, bars)
-    first = live.index[live["Buy_Signal"] | live["Sell_Signal"]][0]
-    assert trades[0]["time"] == first
-    assert trades[0]["action"] == ("buy" if live.loc[first, "Buy_Signal"] else "sell")
-    opened = [t for t in trades if t["result"] == "opened"]
-    assert all(
-        live.loc[t["time"], "Buy_Signal" if t["action"] == "buy" else "Sell_Signal"] for t in opened
-    )
-    assert len(equity) == len(bars)
-
-
-def test_the_backtest_uses_bars_before_its_start_as_warm_up():
-    bars = _bars()
-    strategy = _strategy([{"indicator": "SMA", "operator": ">", "value": -100}], [])
-    start = bars.index[100].tz_convert(None).to_pydatetime()  # naive, as the API sends it
-    trades, equity, _, _ = simulate_rule_strategy(strategy, bars, start=start)
-    # The 50-bar average is defined before the start, so the first bar of the test buys.
-    assert trades[0]["time"] == bars.index[100] and len(equity) == len(bars) - 100
 
 
 def test_apply_saved_strategy_uses_the_rule_engine():

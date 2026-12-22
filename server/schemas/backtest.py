@@ -1,34 +1,14 @@
-from pydantic import BaseModel
-from typing import Dict, Optional, List
-from datetime import datetime
+import datetime as dt
+
+from pydantic import BaseModel, Field
+
 
 class BacktestRequest(BaseModel):
-    strategy_id: int
-    ticker: str
-    parameters: Optional[Dict] = {}
-    start_date: datetime
-    end_date: datetime
+    """Up to four saved strategies on one ticker and period, against buy-and-hold."""
 
-class BacktestMetrics(BaseModel):
-    total_pnl: float
-    win_rate: float
-    max_drawdown: float
-    sharpe_ratio: Optional[float] = None
-    average_pnl: Optional[float] = None
-
-class EquityPoint(BaseModel):
-    date: datetime
-    pnl: float
-
-class BacktestTrade(BaseModel):
-    action: str
-    price: float
-    result: str
-    pnl: float
-    time: datetime
-
-class BacktestResponse(BaseModel):
-    id: Optional[int] = None 
-    metrics: BacktestMetrics
-    equity_curve: List[EquityPoint]
-    trades: List[BacktestTrade]
+    strategy_ids: list[int] = Field(min_length=1, max_length=4)
+    ticker: str = Field(min_length=1, max_length=12)
+    start_date: dt.date
+    end_date: dt.date
+    allow_short: bool = False
+    slippage_bps: float = Field(5.0, ge=0, le=200)

@@ -64,6 +64,7 @@ SENSITIVITY = (0.5, 2.0)
 INFLUENTIAL = (1, 3)
 EPS = np.finfo(float).eps
 _CHUNK = 1_000
+MIN_COMPARISON_DAYS = 60
 
 
 class StatsError(ValueError):
@@ -312,6 +313,69 @@ def bootstrap_sharpe(returns: np.ndarray, counts: np.ndarray) -> np.ndarray:
         return np.where(variance > 0, m1 / np.sqrt(variance), np.nan)
 
 
+def compare_sharpe(
+    returns: pd.DataFrame,
+    benchmark: str,
+    reps: int = 2_000,
+    seed: int = DEFAULT_SEED,
+    periods: int = 252,
+    block: float | None = None,
+) -> dict[str, Any]:
+    """Sharpe ratio of every column against the benchmark on the same resampled days.
+
+    The bootstrap part of ``evaluate`` for strategies that were not searched for (the
+    platform's backtest): intervals, the one-sided p-value of the difference and Holm
+    over the columns. A column without a Sharpe ratio (it never traded) gets nulls and
+    does not count as a test.
+    """
+    t = len(returns)
+    if t < MIN_COMPARISON_DAYS:
+        raise StatsError(f"at least {MIN_COMPARISON_DAYS} days are needed, got {t}")
+    if returns.isna().any().any():
+        raise StatsError("the returns have missing values")
+    bench = returns[benchmark].to_numpy(dtype=float)
+    names = [c for c in returns.columns if c != benchmark]
+    tested = [c for c in names if math.isfinite(sharpe(returns[c]))]
+    if block is None:
+        excess = [returns[c].to_numpy(dtype=float) - bench for c in tested]
+        lengths = [optimal_block_length(f) for f in excess if f.std() > 0]
+        block = max(1, round(float(np.median(lengths)))) if lengths else 1
+    indices = stationary_indices(t, block, reps, np.random.default_rng(seed))
+    series = np.column_stack([returns[c].to_numpy(dtype=float) for c in tested] + [bench])
+    boot = bootstrap_sharpe(series, _counts(indices, t))
+    observed = [sharpe(series[:, j]) for j in range(series.shape[1])]
+    root = math.sqrt(periods)
+
+    strategies: dict[str, Any] = dict.fromkeys(names)
+    pvalues = []
+    for j, name in enumerate(tested):
+        diff = boot[:, j] - boot[:, -1]
+        observed_diff = observed[j] - observed[-1]
+        defined = ~np.isnan(diff)
+        pvalues.append(float(((diff[defined] - observed_diff) >= observed_diff).mean()))
+        strategies[name] = {
+            "sharpe": observed[j] * root,
+            "sharpe_interval": _interval(boot[:, j], root),
+            "difference": observed_diff * root,
+            "difference_interval": _interval(diff, root),
+            "p": pvalues[-1],
+        }
+    for name, adjusted in zip(tested, holm(pvalues), strict=True):
+        strategies[name]["p_holm"] = adjusted
+    return _clean(
+        {
+            "days": t,
+            "block_length": block,
+            "reps": reps,
+            "benchmark": {
+                "sharpe": observed[-1] * root,
+                "sharpe_interval": _interval(boot[:, -1], root),
+            },
+            "strategies": strategies,
+        }
+    )
+
+
 # --- evaluation of a tuning report -------------------------------------------------------
 
 
@@ -326,6 +390,11 @@ def _clean(value: Any) -> Any:
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
+
+
+def strict_json(value: Any) -> Any:
+    """``value`` with NaN and infinities as null and numpy scalars as plain numbers."""
+    return _clean(value)
 
 
 def _interval(values: np.ndarray, scale: float) -> list[float]:
