@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { placeOrder } from '@/services/tradeService';
-import allTickers from '@/data/tickers.json';
+import { isTicker, suggestTickers, tickerName } from '@/utils/tickers';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import Segmented from '@/components/ui/Segmented';
 import './TradeForm.scss';
 
-const names = new Map(allTickers.map((t) => [t.ticker, t.name]));
-
 const ORDER_TYPES = {
   market: { label: 'Market', help: 'Fills right away at the best price available.' },
   limit: { label: 'Limit', help: 'Fills only at your limit price or better, maybe not at all.' },
-  stop: { label: 'Stop', help: 'Waits until the price reaches the stop price, then fills at market.' },
+  stop: {
+    label: 'Stop',
+    help: 'Waits until the price reaches the stop price, then fills at market.',
+  },
   stop_limit: {
     label: 'Stop limit',
     help: 'Waits until the price reaches the stop price, then becomes a limit order.',
@@ -45,10 +46,10 @@ const TradeForm = ({ onOrderPlaced }) => {
   const [loading, setLoading] = useState(false);
 
   const ticker = symbol.trim().toUpperCase();
-  const suggestions = useMemo(() => {
-    if (!showSuggestions || ticker.length < 1 || names.has(ticker)) return [];
-    return allTickers.filter((t) => t.ticker.startsWith(ticker)).slice(0, 8);
-  }, [ticker, showSuggestions]);
+  const suggestions = useMemo(
+    () => (showSuggestions ? suggestTickers(ticker) : []),
+    [ticker, showSuggestions]
+  );
 
   // Dollar amounts are only possible for market orders valid for the day.
   const chooseSizeBy = (value) => {
@@ -64,13 +65,18 @@ const TradeForm = ({ onOrderPlaced }) => {
 
   const summary = () => {
     if (!ticker) return 'Pick a ticker to see the order.';
-    const amount = sizeBy === 'dollars' ? `$${notional || 0} of` : `${qty || 0} ${Number(qty) === 1 ? 'share' : 'shares'} of`;
+    const amount =
+      sizeBy === 'dollars'
+        ? `$${notional || 0} of`
+        : `${qty || 0} ${Number(qty) === 1 ? 'share' : 'shares'} of`;
     const price = {
       market: 'at market',
       limit: `at $${limitPrice || '—'} or better`,
       stop: `at market once it reaches $${stopPrice || '—'}`,
       stop_limit: `at $${limitPrice || '—'} once it reaches $${stopPrice || '—'}`,
-      trailing_stop: trailPercent ? `with a ${trailPercent}% trailing stop` : `with a $${trailPrice || '—'} trailing stop`,
+      trailing_stop: trailPercent
+        ? `with a ${trailPercent}% trailing stop`
+        : `with a $${trailPrice || '—'} trailing stop`,
     }[orderType];
     const until = timeInForce === 'day' ? 'valid today' : 'valid until canceled';
     return `${side === 'buy' ? 'Buy' : 'Sell'} ${amount} ${ticker} ${price}, ${until}.`;
@@ -79,7 +85,8 @@ const TradeForm = ({ onOrderPlaced }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!ticker) return toast.error('Enter a ticker');
-    if (!names.has(ticker)) return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
+    if (!isTicker(ticker))
+      return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
 
     const order = { symbol: ticker, side, order_type: orderType, time_in_force: timeInForce };
     if (sizeBy === 'dollars') {
@@ -116,8 +123,8 @@ const TradeForm = ({ onOrderPlaced }) => {
   };
 
   return (
-    <Card as="form" className="ticket" title="New order" onSubmit={handleSubmit}>
-      <div className="ticket__fields">
+    <Card as="form" className="ticket side-form" title="New order" onSubmit={handleSubmit}>
+      <div className="side-form__fields">
         <Segmented
           block
           label="Side"
@@ -129,7 +136,7 @@ const TradeForm = ({ onOrderPlaced }) => {
           ]}
         />
 
-        <Field label="Ticker" htmlFor="ticket-symbol" help={names.get(ticker)}>
+        <Field label="Ticker" htmlFor="ticket-symbol" help={tickerName(ticker)}>
           <div className="ticket__symbol">
             <input
               id="ticket-symbol"
@@ -141,11 +148,11 @@ const TradeForm = ({ onOrderPlaced }) => {
               }}
               onFocus={() => setShowSuggestions(true)}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 120)}
-              placeholder="AAPL"
+              placeholder="AAPL or Apple"
               autoComplete="off"
             />
             {suggestions.length > 0 && (
-              <ul className="ticket__suggestions" role="listbox">
+              <ul className="suggestions" role="listbox">
                 {suggestions.map((s) => (
                   <li key={s.ticker}>
                     <button
@@ -156,7 +163,7 @@ const TradeForm = ({ onOrderPlaced }) => {
                       }}
                     >
                       <span className="ticker">{s.ticker}</span>
-                      <span className="muted">{s.name}</span>
+                      <span className="suggestions__name">{s.name}</span>
                     </button>
                   </li>
                 ))}
@@ -165,43 +172,47 @@ const TradeForm = ({ onOrderPlaced }) => {
           </div>
         </Field>
 
-        <Field label="Amount">
-          <Segmented
-            size="sm"
-            label="Amount in"
-            value={sizeBy}
-            onChange={chooseSizeBy}
-            options={[
-              { value: 'shares', label: 'Shares' },
-              { value: 'dollars', label: 'Dollars' },
-            ]}
-          />
-          {sizeBy === 'shares' ? (
-            <input
-              aria-label="Number of shares"
-              type="number"
-              min="1"
-              step="1"
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-            />
-          ) : (
-            <input
-              aria-label="Amount in dollars"
-              type="number"
-              min="1"
-              step="0.01"
-              placeholder="500.00"
-              value={notional}
-              onChange={(e) => setNotional(e.target.value)}
-            />
-          )}
+        <Field label="Amount" htmlFor="ticket-amount">
+          <div className="amount amount--tight">
+            {sizeBy === 'shares' ? (
+              <input
+                id="ticket-amount"
+                type="number"
+                min="1"
+                step="1"
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+              />
+            ) : (
+              <input
+                id="ticket-amount"
+                type="number"
+                min="1"
+                step="0.01"
+                placeholder="500.00"
+                value={notional}
+                onChange={(e) => setNotional(e.target.value)}
+              />
+            )}
+            <select
+              aria-label="Amount in"
+              value={sizeBy}
+              onChange={(e) => chooseSizeBy(e.target.value)}
+            >
+              <option value="shares">Shares</option>
+              <option value="dollars">Dollars</option>
+            </select>
+          </div>
         </Field>
 
         <Field
           label="Order type"
           htmlFor="ticket-type"
-          help={sizeBy === 'dollars' ? 'Dollar amounts trade at market, valid today.' : ORDER_TYPES[orderType].help}
+          help={
+            sizeBy === 'dollars'
+              ? 'Dollar amounts trade at market, valid today.'
+              : ORDER_TYPES[orderType].help
+          }
         >
           <select
             id="ticket-type"
@@ -221,12 +232,24 @@ const TradeForm = ({ onOrderPlaced }) => {
           <div className="ticket__row">
             {needsStop && (
               <Field label="Stop price" htmlFor="ticket-stop">
-                <input id="ticket-stop" type="number" step="0.01" value={stopPrice} onChange={(e) => setStopPrice(e.target.value)} />
+                <input
+                  id="ticket-stop"
+                  type="number"
+                  step="0.01"
+                  value={stopPrice}
+                  onChange={(e) => setStopPrice(e.target.value)}
+                />
               </Field>
             )}
             {needsLimit && (
               <Field label="Limit price" htmlFor="ticket-limit">
-                <input id="ticket-limit" type="number" step="0.01" value={limitPrice} onChange={(e) => setLimitPrice(e.target.value)} />
+                <input
+                  id="ticket-limit"
+                  type="number"
+                  step="0.01"
+                  value={limitPrice}
+                  onChange={(e) => setLimitPrice(e.target.value)}
+                />
               </Field>
             )}
           </div>
@@ -235,10 +258,22 @@ const TradeForm = ({ onOrderPlaced }) => {
         {orderType === 'trailing_stop' && (
           <div className="ticket__row">
             <Field label="Trail in $" htmlFor="ticket-trail">
-              <input id="ticket-trail" type="number" step="0.01" value={trailPrice} onChange={(e) => setTrailPrice(e.target.value)} />
+              <input
+                id="ticket-trail"
+                type="number"
+                step="0.01"
+                value={trailPrice}
+                onChange={(e) => setTrailPrice(e.target.value)}
+              />
             </Field>
             <Field label="or in %" htmlFor="ticket-trail-pct">
-              <input id="ticket-trail-pct" type="number" step="0.1" value={trailPercent} onChange={(e) => setTrailPercent(e.target.value)} />
+              <input
+                id="ticket-trail-pct"
+                type="number"
+                step="0.1"
+                value={trailPercent}
+                onChange={(e) => setTrailPercent(e.target.value)}
+              />
             </Field>
           </div>
         )}
@@ -246,7 +281,6 @@ const TradeForm = ({ onOrderPlaced }) => {
         <Field label="Valid">
           <Segmented
             block
-            size="sm"
             label="Valid"
             value={timeInForce}
             onChange={setTimeInForce}
@@ -258,10 +292,10 @@ const TradeForm = ({ onOrderPlaced }) => {
 
       <p className="ticket__summary">{summary()}</p>
 
-      <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={loading}>
+      <button className="btn btn--primary btn--block" type="submit" disabled={loading}>
         {loading ? 'Sending…' : `${side === 'buy' ? 'Buy' : 'Sell'}${ticker ? ` ${ticker}` : ''}`}
       </button>
-      <p className="ticket__note">Paper account: orders use virtual money.</p>
+      <p className="side-form__note">Paper account: orders use virtual money.</p>
     </Card>
   );
 };

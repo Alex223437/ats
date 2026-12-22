@@ -26,7 +26,7 @@ const RecentSignals = ({ signals = [], loading }) => {
     return (
       <Card title={TITLE}>
         <EmptyState doodle={TelephoneIcon} title="No signals yet" compact>
-          When a running strategy sees its buy or sell rules met, the signal shows up here.
+          When the rules of a running strategy are met, its signal shows up here.
         </EmptyState>
       </Card>
     );
@@ -66,28 +66,30 @@ const RecentSignals = ({ signals = [], loading }) => {
         )
       }
     >
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Ticker</th>
-            <th>Signal</th>
-            <th>Strategy</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((signal, index) => (
-            <tr key={`${signal.created_at}-${signal.ticker}-${index}`}>
-              <td className="muted tnum">{dateTime(signal.created_at)}</td>
-              <td className="ticker">{signal.ticker || '—'}</td>
-              <td>
-                <SignalMark action={signal.action} />
-              </td>
-              <td className="secondary">{signal.strategy_title || '—'}</td>
+      <div className="table-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Ticker</th>
+              <th>Signal</th>
+              <th>Strategy</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.map((signal, index) => (
+              <tr key={`${signal.created_at}-${signal.ticker}-${index}`}>
+                <td className="secondary tnum">{dateTime(signal.created_at)}</td>
+                <td className="ticker">{signal.ticker || '—'}</td>
+                <td>
+                  <SignalMark action={signal.action} />
+                </td>
+                <td className="secondary">{signal.strategy_title || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 };

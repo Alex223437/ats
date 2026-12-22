@@ -3,7 +3,9 @@ import { isNumber, number, percent, tone } from '@/utils/format';
 import './KpiCards.scss';
 
 /** The five figures of a result in one strip, each with a plain explanation. */
-const KpiCards = ({ data, loading }) => {
+const KpiCards = ({ data: overview, loading }) => {
+  // Without a single trade the figures are unknown, not zero.
+  const data = overview?.total_trades ? overview : null;
   const drawdown = isNumber(data?.max_drawdown) ? -Math.abs(Number(data.max_drawdown)) : null;
   const cards = [
     {

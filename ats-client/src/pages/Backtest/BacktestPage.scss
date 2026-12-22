@@ -1,32 +1,9 @@
-.backtest {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-
-  &__results {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    min-width: 0;
-  }
-}
-
 .backtest-form {
-  position: sticky;
-  top: 80px;
-
-  &__fields {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
   &__strategies {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 168px;
+    max-height: 184px;
     overflow-y: auto;
   }
 
@@ -41,57 +18,39 @@
     grid-template-columns: 40px minmax(0, 1fr);
     align-items: center;
     gap: 8px;
-    font-size: 13px;
-    color: var(--text-3);
-
-    input {
-      min-width: 0;
-    }
-  }
-
-  &__run {
-    margin-top: 20px;
-  }
-
-  &__note {
-    margin-top: 8px;
-    text-align: center;
-  }
-}
-
-.bt-summary {
-  &__answer {
-    max-width: 60ch;
-    margin-bottom: 20px;
-    font-size: 20px;
-    line-height: 1.4;
-    font-weight: 500;
-  }
-
-  &__remarks {
-    margin-top: 16px;
-    list-style: none;
-    font-size: 13px;
-    line-height: 1.6;
+    font-size: var(--fs-label);
     color: var(--text-2);
-
-    strong {
-      font-weight: 500;
-      color: var(--text);
-    }
-  }
-
-  &__note {
-    margin-top: 16px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--text-3);
   }
 }
 
+.bt-remarks {
+  margin-top: 16px;
+  font-size: var(--fs-label);
+  line-height: 20px;
+  color: var(--text-2);
+
+  li + li {
+    margin-top: 4px;
+  }
+
+  strong {
+    font-weight: 500;
+    color: var(--text);
+  }
+}
+
+/* Long lists scroll under their headers. */
 .bt-trades {
-  max-height: 480px;
+  max-height: 484px;
   overflow-y: auto;
+
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    border-bottom: 0;
+    box-shadow: inset 0 -1px 0 var(--line);
+  }
 
   &__choice {
     margin-bottom: 12px;
@@ -100,19 +59,5 @@
     .segmented {
       width: max-content;
     }
-
-    .segmented__item {
-      white-space: nowrap;
-    }
-  }
-}
-
-@media (max-width: 1000px) {
-  .backtest {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .backtest-form {
-    position: static;
   }
 }

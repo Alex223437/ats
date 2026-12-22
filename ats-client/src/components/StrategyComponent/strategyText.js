@@ -31,7 +31,8 @@ export const INDICATORS = {
     help: 'Where the close sits in the 20-bar Bollinger band (two standard deviations around the average): 0 is the lower band, 0.5 the average, 1 the upper band. Below 0 the close is under the lower band.',
     unit: '%B',
     defaults: { buy: { operator: '<', value: 0 }, sell: { operator: '>', value: 1 } },
-    sentence: (op, value) => `the close is ${op} ${value} on the band scale (0 lower band, 1 upper band)`,
+    sentence: (op, value) =>
+      `the close is ${op} ${value} on the band scale (0 lower band, 1 upper band)`,
   },
 };
 
@@ -61,6 +62,9 @@ export const automationLabel = (mode) =>
   AUTOMATION_MODES.find((m) => m.value === mode)?.label || mode || '—';
 
 export const CHECK_FREQUENCIES = ['1 Minute', '5 Minutes', '15 Minutes', '1 Hour', '1 Day'];
+
+/** 1 Day -> Every day, 5 Minutes -> Every 5 minutes */
+export const frequencyLabel = (value) => `Every ${value.toLowerCase().replace(/^1 /, '')}`;
 
 export const TIMEFRAMES = [
   { value: '1Min', label: '1 minute' },

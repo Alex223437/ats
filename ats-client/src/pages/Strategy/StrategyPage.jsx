@@ -3,6 +3,7 @@ import StrategyForm from '../../components/StrategyComponent/StrategyForm';
 import StrategySidebar from '../../components/AsideComponent/AsideStrategy';
 import StrategyDetails from '../../components/StrategyComponent/StrategyDetails';
 import PageHeader from '@/components/ui/PageHeader';
+import Segmented from '@/components/ui/Segmented';
 import StrategyLogModal from '../../components/StrategyComponent/StrategyLogModal';
 import TensorFlowStrategyForm from '../../components/StrategyComponent/TensorFlowForm';
 import useStrategyApi from '@/hooks/useStrategyApi';
@@ -13,6 +14,7 @@ import './StrategyPage.scss';
 
 const StrategyPage = () => {
   const [selectedStrategy, setSelectedStrategy] = useState(null);
+  const [newType, setNewType] = useState('custom');
   const [logsModal, setLogsModal] = useState({ open: false, logs: [], title: '' });
 
   const {
@@ -42,22 +44,14 @@ const StrategyPage = () => {
     if (updated) setSelectedStrategy(updated);
   }, [strategies]);
 
-  const handleSave = async (strategy, selectedTickers = []) => {
-    let savedStrategy;
-    if (selectedStrategy) {
-      savedStrategy = await updateStrategy(selectedStrategy.id, strategy);
-    } else {
-      savedStrategy = await createStrategy(strategy);
-    }
-
-    if (savedStrategy?.id && selectedTickers.length) {
-      await setStrategyTickers(savedStrategy.id, selectedTickers);
-    }
-
+  const handleSave = async (strategy, tickers) => {
+    const saved = selectedStrategy
+      ? await updateStrategy(selectedStrategy.id, strategy)
+      : await createStrategy(strategy);
+    // The tickers first: the list and the status read them with the strategy.
+    await setStrategyTickers(saved.id, tickers);
     const updatedList = await refreshStrategies();
-    const updated = updatedList.find((s) => s.id === savedStrategy.id);
-    setSelectedStrategy(updated);
-    return updated;
+    setSelectedStrategy(updatedList.find((s) => s.id === saved.id));
   };
 
   const handleDelete = async (strategyId) => {
@@ -113,11 +107,32 @@ const StrategyPage = () => {
     }
   };
 
+  // What a new strategy is made of; a saved one keeps its kind.
+  const typeSwitch = !selectedStrategy && (
+    <Segmented
+      size="sm"
+      label="Kind of strategy"
+      value={newType}
+      onChange={setNewType}
+      options={[
+        { value: 'custom', label: 'Rules' },
+        { value: 'ml_tf', label: 'Neural network' },
+      ]}
+    />
+  );
+  const type = selectedStrategy?.strategy_type || newType;
+  const editor = {
+    strategy: selectedStrategy,
+    onSave: handleSave,
+    onDelete: handleDelete,
+    typeSwitch,
+  };
+
   return (
     <div className="page">
       <PageHeader
         title="Strategies"
-        description="A strategy watches your tickers and acts when its rules are met. Build one here, test it on the Backtest page, then start it."
+        description="A strategy watches your tickers and acts when its rules are met. Build it here, test it on past prices, then start it."
       />
       <div className="strategies">
         <StrategySidebar
@@ -127,22 +142,15 @@ const StrategyPage = () => {
           selectedStrategy={selectedStrategy}
           loading={loading.fetch}
         />
-        {selectedStrategy?.strategy_type === 'ml_tf' ? (
+        {type === 'ml_tf' ? (
           <TensorFlowStrategyForm
-            strategy={selectedStrategy}
-            onSave={handleSave}
-            onDelete={handleDelete}
-            loading={loading.create || loading.update || loading.fetch}
+            key={selectedStrategy?.id ?? 'new'}
+            {...editor}
             onTrain={handleTrainClick}
             onDeleteModel={handleDeleteModel}
           />
         ) : (
-          <StrategyForm
-            strategy={selectedStrategy}
-            onSave={handleSave}
-            onDelete={handleDelete}
-            loading={loading.create || loading.update || loading.fetch}
-          />
+          <StrategyForm {...editor} />
         )}
         <aside className="strategies__details">
           <StrategyDetails

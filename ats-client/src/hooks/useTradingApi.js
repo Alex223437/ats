@@ -30,11 +30,14 @@ const useTradingApi = (broker = 'alpaca') => {
           ]);
         } else {
           setConnected(false);
-          setBrokerError(res.error || 'Broker not connected');
+          setBrokerError(res.error ? `Alpaca did not answer: ${res.error}` : '');
         }
-      } catch {
+      } catch (err) {
+        // 404: no broker has been connected yet, which is not an error.
         setConnected(false);
-        setBrokerError('Failed to verify broker connection');
+        setBrokerError(
+          err?.response?.status === 404 ? '' : 'Could not reach the server, try again in a minute.'
+        );
       } finally {
         setInitialLoaded(true);
       }

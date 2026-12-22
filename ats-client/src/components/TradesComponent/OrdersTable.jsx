@@ -26,9 +26,9 @@ const statusTone = (status) => {
 };
 
 const OrdersTable = ({ orders, loading, onCancel }) => (
-  <Card title="Orders" subtitle="Your latest orders at Alpaca, open ones can be canceled.">
+  <Card title="Orders" subtitle="Your latest orders at Alpaca, open ones can be canceled">
     {loading ? (
-      <SkeletonBlock />
+      <SkeletonBlock rows={4} />
     ) : orders && orders.length > 0 ? (
       <div className="table-scroll">
         <table className="table">
@@ -50,7 +50,7 @@ const OrdersTable = ({ orders, loading, onCancel }) => (
           <tbody>
             {orders.map((order) => (
               <tr key={order.id || `${order.symbol}-${order.submitted_at}`}>
-                <td className="muted tnum">{dateTime(order.submitted_at)}</td>
+                <td className="secondary tnum">{dateTime(order.submitted_at)}</td>
                 <td className="ticker">{order.symbol}</td>
                 <td>
                   <SignalMark action={order.side} />
@@ -64,7 +64,11 @@ const OrdersTable = ({ orders, loading, onCancel }) => (
                 </td>
                 <td className="actions">
                   {OPEN.has(order.status) && (
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => onCancel(order.id)}>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => onCancel(order.id)}
+                    >
                       Cancel
                     </button>
                   )}
@@ -76,7 +80,7 @@ const OrdersTable = ({ orders, loading, onCancel }) => (
       </div>
     ) : (
       <EmptyState doodle={SunIcon} title="No orders yet" compact>
-        Orders you place with the form on the left, or that your strategies place, show up here.
+        Orders you place with the form, or that your strategies place, show up here.
       </EmptyState>
     )}
   </Card>

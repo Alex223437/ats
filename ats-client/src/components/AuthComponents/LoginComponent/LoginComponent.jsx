@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import toast from 'react-hot-toast';
 import { useAuth } from '../../../hooks/useAuth';
 import { useAuthContext } from '@/context/AuthContext';
 import Field from '@/components/ui/Field';
@@ -12,18 +11,23 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
-  const { loginUser, loading, error } = useAuth();
+  const [error, setError] = useState('');
+  const { loginUser, loading } = useAuth();
   const { loadUser } = useAuthContext();
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setError('');
     try {
       await loginUser(email, password);
       await loadUser();
       navigate('/');
     } catch (err) {
-      console.error(err);
-      toast.error('Wrong email, username or password');
+      setError(
+        err?.response?.status === 401
+          ? 'Wrong email, username or password.'
+          : 'Could not reach the server, try again in a minute.'
+      );
     }
   };
 
@@ -49,13 +53,16 @@ const Login = () => {
             onChange={(e) => setPassword(e.target.value)}
           />
         </Field>
-        {error && <p className="auth__error">{typeof error === 'string' ? error : 'Could not log in'}</p>}
-        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={loading}>
+        {error && <p className="auth__error">{error}</p>}
+        <button type="submit" className="btn btn--primary btn--block" disabled={loading}>
           {loading ? 'Logging in…' : 'Log in'}
         </button>
       </form>
       <p className="auth__switch">
-        No account yet? <Link to="/register" className="link">Create one</Link>
+        No account yet?{' '}
+        <Link to="/register" className="link">
+          Create one
+        </Link>
       </p>
     </AuthLayout>
   );

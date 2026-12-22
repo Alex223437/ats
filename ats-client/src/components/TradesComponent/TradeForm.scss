@@ -1,73 +1,22 @@
 .ticket {
-  &__fields {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
   &__symbol {
     position: relative;
-
-    input {
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-  }
-
-  &__suggestions {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 30;
-    max-height: 264px;
-    overflow-y: auto;
-    padding: 4px;
-    background: var(--raised);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-float);
-
-    button {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-      width: 100%;
-      height: 32px;
-      padding: 0 8px;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      text-align: left;
-      font-size: 12px;
-      border-radius: var(--radius-sm);
-
-      &:hover {
-        background: var(--raised-hover);
-      }
-    }
   }
 
   &__row {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    gap: 8px;
   }
 
   &__summary {
-    margin: 20px 0 12px;
+    margin: 24px 0 16px;
     padding: 12px;
-    font-size: 13px;
+    font-size: var(--fs-label);
+    line-height: 20px;
     color: var(--text-2);
     background: var(--bg);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-  }
-
-  &__note {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--text-3);
-    text-align: center;
   }
 }

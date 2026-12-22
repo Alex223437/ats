@@ -4,19 +4,20 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px var(--gap);
   margin-bottom: 24px;
 
   &__title {
-    font-size: 24px;
-    line-height: 32px;
+    font-size: var(--fs-page);
+    line-height: 36px;
     font-weight: 500;
   }
 
   &__desc {
-    max-width: 640px;
+    max-width: 760px;
     margin-top: 4px;
     color: var(--text-2);
+    text-wrap: pretty;
   }
 
   &__actions {
@@ -27,14 +28,22 @@
   }
 }
 
+@media (max-width: 720px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* ---- Hint ----------------------------------------------------------------------- */
 
 .hint {
   position: relative;
   display: inline-flex;
-  vertical-align: middle;
+  vertical-align: -3px;
 
   &__button {
+    position: relative;
     display: inline-grid;
     place-items: center;
     width: 16px;
@@ -44,9 +53,16 @@
     transition: color var(--t-fast) var(--ease);
 
     svg {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       stroke-width: 1.5;
+    }
+
+    /* A small mark with a target that is easy to hit. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
     }
 
     &:hover {
@@ -59,10 +75,10 @@
     z-index: 60;
     display: none;
     width: max-content;
-    max-width: 280px;
+    max-width: 304px;
     padding: 8px 12px;
-    font-size: 13px;
-    line-height: 18px;
+    font-size: var(--fs-label);
+    line-height: 20px;
     font-weight: 400;
     color: var(--text-2);
     text-align: left;
@@ -87,6 +103,11 @@
   }
 }
 
+/* The last word of a column title with its mark, on one line. */
+.column-title__end {
+  white-space: nowrap;
+}
+
 /* ---- Empty state with a doodle ------------------------------------------------- */
 
 .doodle [fill='#000'],
@@ -94,19 +115,23 @@
   fill: currentColor;
 }
 
+/* A whole page or a wide card with nothing in it: centred, with room around it. */
 .empty {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 24px 16px;
+  gap: 24px;
+  padding: 40px 16px;
   text-align: center;
 
+  /* The drawings differ in shape: one height, and a width that no drawing exceeds. */
   &__doodle {
-    width: 88px;
-    height: 88px;
-    margin-bottom: 12px;
+    flex: none;
+    width: auto;
+    height: 72px;
+    max-width: 112px;
     color: var(--text-3);
   }
 
@@ -116,23 +141,39 @@
   }
 
   &__text {
-    max-width: 340px;
-    font-size: 13px;
-    line-height: 20px;
+    max-width: 440px;
+    margin-top: 4px;
     color: var(--text-2);
+    text-wrap: pretty;
   }
 
   &__action {
-    margin-top: 12px;
+    margin-top: 16px;
   }
 
+  /* Inside a card next to others: the drawing on the left in a column of one width, the
+     words where the words of the neighbouring card are. */
   &--compact {
-    padding: 12px;
+    flex: none;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 20px;
+    padding: 8px 0;
+    text-align: left;
+
+    .empty__figure {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 72px;
+      height: 56px;
+    }
 
     .empty__doodle {
-      width: 64px;
-      height: 64px;
-      margin-bottom: 8px;
+      height: auto;
+      max-width: 100%;
+      max-height: 100%;
     }
   }
 }
@@ -142,9 +183,8 @@
 .signal {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 13px;
+  vertical-align: top;
+  gap: 8px;
   font-weight: 500;
 
   &--buy {
@@ -156,6 +196,7 @@
   }
 
   &--hold {
+    font-weight: 400;
     color: var(--text-3);
   }
 }
@@ -163,13 +204,14 @@
 .status {
   display: inline-flex;
   align-items: center;
+  vertical-align: top;
   gap: 8px;
-  font-size: 13px;
   color: var(--text-2);
 
   &__dot {
-    width: 6px;
-    height: 6px;
+    flex: none;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background: var(--text-3);
   }
@@ -189,10 +231,12 @@
 
 /* ---- Segmented control --------------------------------------------------------- */
 
+/* As tall as the inputs next to it; the small one as tall as a small button. */
 .segmented {
   display: inline-flex;
   align-self: flex-start;
   gap: 2px;
+  height: var(--control);
   padding: 2px;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -203,7 +247,8 @@
     align-self: stretch;
 
     .segmented__item {
-      flex: 1;
+      flex: 1 1 auto;
+      padding: 0 8px;
     }
   }
 
@@ -211,11 +256,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 30px;
+    gap: 8px;
+    height: 100%;
     padding: 0 12px;
-    font-size: 13px;
+    font-size: var(--fs-label);
+    line-height: 20px;
     font-weight: 500;
+    white-space: nowrap;
     color: var(--text-2);
     border-radius: var(--radius-sm);
     transition:
@@ -223,8 +270,8 @@
       color var(--t-fast) var(--ease);
 
     svg {
-      width: 14px;
-      height: 14px;
+      width: 16px;
+      height: 16px;
       stroke-width: 1.5;
     }
 
@@ -234,7 +281,7 @@
 
     &.is-selected {
       color: var(--text);
-      background: var(--raised);
+      background: var(--raised-hover);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
@@ -252,36 +299,45 @@
     }
   }
 
-  &--sm .segmented__item {
-    height: 26px;
-    padding: 0 10px;
-    font-size: 12px;
+  &--sm {
+    height: var(--control-sm);
+
+    .segmented__item {
+      font-size: var(--fs-caption);
+    }
   }
 }
 
 /* ---- Chart tooltip --------------------------------------------------------------- */
 
 .chart-tooltip {
-  padding: 8px 10px;
+  padding: 8px 12px;
+  font-size: var(--fs-label);
+  line-height: 20px;
   background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-float);
 
   &__label {
-    font-size: 12px;
+    font-size: var(--fs-caption);
     color: var(--text-3);
   }
 
   &__value {
-    font-family: var(--font-mono);
-    font-size: 13px;
     font-weight: 500;
     color: var(--text);
   }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: 4px;
+  }
 }
 
-/* Series of a chart: the key next to a name, the legend, the rows of the tooltip */
+/* Series of a chart: the key next to a name and the legend */
 .series-key {
   display: inline-block;
   width: 12px;
@@ -294,19 +350,11 @@
 .series-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-bottom: 12px;
-  font-size: 13px;
+  gap: 4px 24px;
+  margin-bottom: 16px;
+  font-size: var(--fs-label);
+  line-height: 20px;
   color: var(--text-2);
-  list-style: none;
-}
-
-.chart-tooltip__row {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 4px;
-  font-size: 13px;
 }
 
 /* The verdict against buy and hold and its range */
@@ -314,10 +362,110 @@
   display: inline-flex;
   flex-direction: column;
   align-items: flex-end;
-  padding: 6px 0;
-  line-height: 1.35;
+  padding: 8px 0;
+  line-height: 20px;
 
   .muted {
-    font-size: 12px;
+    font-size: var(--fs-caption);
   }
+}
+
+/* Tickers that match what is being typed, under the input. */
+.suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  max-height: 296px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+
+  button {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    width: 100%;
+    padding: 6px 8px;
+    text-align: left;
+    border-radius: 4px;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--raised-hover);
+    }
+  }
+
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-label);
+    color: var(--text-3);
+  }
+}
+
+/* A number and its unit in one field: the columns fall on those of a three-column form. */
+.amount {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  &--tight {
+    grid-template-columns: minmax(0, 1fr) 124px;
+    gap: 8px;
+  }
+}
+
+/* ---- Side form: the settings in the side column of a page ------------------------ */
+
+.side-form {
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  &__submit {
+    margin-top: 24px;
+  }
+
+  &__note {
+    margin-top: 12px;
+    font-size: var(--fs-label);
+    line-height: 20px;
+    color: var(--text-3);
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+
+/* ---- Words of a result ------------------------------------------------------------ */
+
+/* The answer of a page in one sentence. */
+.lead {
+  max-width: 68ch;
+  font-size: var(--fs-lead);
+  line-height: 28px;
+  font-weight: 500;
+  text-wrap: pretty;
+
+  & + .table-scroll {
+    margin-top: 16px;
+  }
+}
+
+/* A remark under a table: how the figures came about. */
+.note {
+  max-width: 110ch;
+  margin-top: 16px;
+  font-size: var(--fs-label);
+  line-height: 20px;
+  color: var(--text-3);
+  text-wrap: pretty;
 }

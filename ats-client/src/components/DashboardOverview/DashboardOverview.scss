@@ -1,13 +1,41 @@
-/* Dashboard: getting started, the watchlist on the left, the main chart, then two rows. */
+/* Dashboard: getting started, the watchlist next to the main chart, then two rows of cards.
+   Cards of one row are equally tall. */
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+
+  &__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+
+    &--rail {
+      grid-template-columns: var(--rail) minmax(0, 1fr);
+    }
+
+    &--wide-left {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+
+  /* As tall as the chart next to it, however many tickers there are: the list scrolls. */
+  &__watchlist {
+    position: relative;
+
+    > .card {
+      position: absolute;
+      inset: 0;
+    }
+  }
+}
 
 .getting-started {
-  margin-bottom: 24px;
-
   &__steps {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 24px;
-    counter-reset: step;
+    gap: 24px 32px;
   }
 
   &__step {
@@ -21,8 +49,8 @@
     flex: none;
     width: 24px;
     height: 24px;
-    font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: var(--fs-caption);
+    line-height: 20px;
     color: var(--text-2);
     border: 1px solid var(--line-strong);
     border-radius: 50%;
@@ -39,21 +67,20 @@
     border-color: rgba(76, 195, 138, 0.4);
   }
 
+  /* Buttons of all steps on one line, whatever the length of the text above them. */
   &__body {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
     min-width: 0;
 
     .btn {
-      margin-top: 8px;
+      margin-top: auto;
     }
   }
 
   &__title {
     font-weight: 500;
-    padding-top: 2px;
   }
 
   &__step.is-done &__title {
@@ -61,42 +88,18 @@
   }
 
   &__text {
-    font-size: 13px;
+    margin: 4px 0 16px;
+    font-size: var(--fs-label);
+    line-height: 20px;
     color: var(--text-2);
-  }
-}
-
-.dashboard {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-
-  &__side {
-    position: sticky;
-    top: 80px;
-  }
-
-  &__main {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    min-width: 0;
-  }
-
-  &__row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-    align-items: start;
-
-    &--wide-left {
-      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    }
+    text-wrap: pretty;
   }
 }
 
 .price-chart {
+  /* The empty card leaves room for the empty watchlist next to it. */
+  min-height: 264px;
+
   &__head {
     display: flex;
     align-items: flex-start;
@@ -106,71 +109,72 @@
 
   &__ticker {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 12px;
-    font-size: 13px;
+    gap: 0 12px;
 
     .ticker {
-      font-size: 14px;
+      font-size: var(--fs-title);
     }
   }
 
-  &__price {
-    margin-top: 8px;
-    font-size: 32px;
-    line-height: 1;
-    font-weight: 500;
+  &__name {
+    font-size: var(--fs-label);
+    color: var(--text-3);
   }
 
-  &__change {
+  &__now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 16px;
     margin-top: 8px;
-    font-size: 13px;
+  }
+
+  &__price {
+    font-size: var(--fs-figure);
+    line-height: 40px;
+    font-weight: 500;
   }
 
   &__plot {
     margin-top: 16px;
   }
 
+  /* As tall as the loaded chart: nothing moves when the prices arrive. */
   &__placeholder {
-    display: grid;
-    place-items: center;
-    min-height: 240px;
-    color: var(--text-2);
+    min-height: 344px;
   }
 }
 
 .broker {
   &__label {
     margin-top: 16px;
-    font-size: 13px;
+    font-size: var(--fs-label);
+    line-height: 20px;
     color: var(--text-3);
   }
 
   &__value {
-    margin-top: 4px;
-    font-size: 28px;
-    line-height: 1;
+    font-size: var(--fs-figure);
+    line-height: 40px;
     font-weight: 500;
   }
 
   &__rows {
-    margin-top: 16px;
+    margin: 16px 0 -8px;
   }
 
   &__row {
     display: flex;
-    justify-content: space-between;
-    height: 36px;
     align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 44px;
     border-top: 1px solid var(--line);
 
     dt {
       color: var(--text-2);
-    }
-
-    dd {
-      font-family: var(--font-mono);
-      font-size: 13px;
     }
   }
 }
@@ -178,12 +182,15 @@
 .pager {
   display: flex;
   align-items: center;
-  gap: 2px;
 
   &__text {
-    margin-right: 6px;
-    font-size: 12px;
+    margin-right: 8px;
+    font-size: var(--fs-label);
     color: var(--text-3);
+  }
+
+  .icon-btn:last-child {
+    margin-right: -8px;
   }
 }
 
@@ -191,23 +198,36 @@
   .getting-started__steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+@media (max-width: 960px) {
   .dashboard__row,
+  .dashboard__row--rail,
   .dashboard__row--wide-left {
     grid-template-columns: minmax(0, 1fr);
   }
-}
 
-@media (max-width: 900px) {
-  .dashboard {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard__side {
+  .dashboard__watchlist > .card {
     position: static;
   }
+}
 
+@media (max-width: 720px) {
   .getting-started__steps {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The period below the price, across the whole card. */
+  .price-chart__head {
+    flex-direction: column;
+    align-items: stretch;
+
+    .segmented {
+      align-self: stretch;
+    }
+
+    .segmented__item {
+      flex: 1;
+    }
   }
 }

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import useSettingsApi from '@/hooks/useSettingsApi';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
+import { reasonOf } from '@/utils/errors';
 import { date } from '@/utils/format';
 
 const AccountInfoCard = () => {
@@ -30,42 +31,39 @@ const AccountInfoCard = () => {
       await updateUserProfile({ username, email, password: password || undefined });
       setPassword('');
       toast.success('Account saved');
-    } catch {
-      toast.error('The account was not saved, try again');
+    } catch (err) {
+      toast.error(reasonOf(err, 'The account was not saved, try again'));
     }
   };
 
   return (
-    <Card
-      as="form"
-      onSubmit={handleSave}
-      title="Sign-in details"
-      subtitle={userSettings?.created_at ? `Member since ${date(userSettings.created_at)}` : undefined}
-    >
-      <div className="settings-fields">
-        <div className="form-grid">
-          <Field label="Username" htmlFor="acc-username">
-            <input
-              id="acc-username"
-              type="text"
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              disabled={loadingUser}
-            />
-          </Field>
-          <Field label="Email" htmlFor="acc-email">
-            <input
-              id="acc-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={loadingUser}
-            />
-          </Field>
-        </div>
-        <Field label="New password" htmlFor="acc-password" help="Leave it empty to keep your password.">
+    <Card as="form" onSubmit={handleSave}>
+      <div className="form-grid form-grid--3">
+        <Field label="Username" htmlFor="acc-username">
+          <input
+            id="acc-username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={loadingUser}
+          />
+        </Field>
+        <Field label="Email" htmlFor="acc-email">
+          <input
+            id="acc-email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={loadingUser}
+          />
+        </Field>
+        <Field
+          label="New password"
+          htmlFor="acc-password"
+          help="Leave it empty to keep your password."
+        >
           <input
             id="acc-password"
             type="password"
@@ -77,6 +75,9 @@ const AccountInfoCard = () => {
         </Field>
       </div>
       <div className="settings-actions">
+        {userSettings?.created_at && (
+          <p className="settings-actions__note">Member since {date(userSettings.created_at)}</p>
+        )}
         <button type="submit" className="btn btn--primary" disabled={updatingUser || loadingUser}>
           {updatingUser ? 'Saving…' : 'Save account'}
         </button>

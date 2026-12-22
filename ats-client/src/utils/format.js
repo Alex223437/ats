@@ -7,6 +7,9 @@ const usd = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
+/** A true minus sign: as wide as the plus and at the same height. */
+const withMinus = (text) => text.replace('-', '−');
+
 const toNumber = (value) => {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
@@ -15,35 +18,39 @@ const toNumber = (value) => {
 
 export const isNumber = (value) => toNumber(value) !== null;
 
-/** $41,250.18 (negative: -$218.00) */
+/** $41,250.18 (negative: −$218.00) */
 export const money = (value) => {
   const number = toNumber(value);
-  return number === null ? '—' : usd.format(number);
+  return number === null ? '—' : withMinus(usd.format(number));
 };
 
-/** +$412.37 / -$218.00 */
+/** +$412.37 / −$218.00 */
 export const signedMoney = (value) => {
   const number = toNumber(value);
   if (number === null) return '—';
-  return number > 0 ? `+${usd.format(number)}` : usd.format(number);
+  return number > 0 ? `+${money(number)}` : money(number);
 };
 
 /** 1,234.56 */
 export const number = (value, digits = 2) => {
   const n = toNumber(value);
   if (n === null) return '—';
-  return n.toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  return withMinus(
+    n.toLocaleString('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })
+  );
 };
 
 /** A value already in percent: 2.74 -> 2.74% (signed: +2.74%) */
 export const percent = (value, { digits = 2, signed = false } = {}) => {
   const n = toNumber(value);
   if (n === null) return '—';
-  const text = `${n.toFixed(digits)}%`;
-  return signed && n > 0 ? `+${text}` : text;
+  // What rounds to zero is zero: neither +0.00% nor −0.00%.
+  const rounded = Number(n.toFixed(digits)) || 0;
+  const text = withMinus(`${rounded.toFixed(digits)}%`);
+  return signed && rounded > 0 ? `+${text}` : text;
 };
 
 /** A ratio: 0.0274 -> +2.74% */
@@ -61,10 +68,14 @@ export const tone = (value) => {
 
 const currentYear = new Date().getFullYear();
 
+/** The server stores times in UTC without saying so; the browser would read them as local. */
+const toDate = (value) =>
+  new Date(typeof value === 'string' && /T[\d:.]+$/.test(value) ? `${value}Z` : value);
+
 /** 18 Dec, 22:04 (with the year when it is not this year) */
 export const dateTime = (value) => {
   if (!value) return '—';
-  const date = new Date(value);
+  const date = toDate(value);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('en-GB', {
     day: 'numeric',
@@ -78,7 +89,7 @@ export const dateTime = (value) => {
 /** 18 Dec 2026 */
 export const date = (value) => {
   if (!value) return '—';
-  const d = new Date(value);
+  const d = toDate(value);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 };
@@ -86,7 +97,7 @@ export const date = (value) => {
 /** 18 Dec (chart axes) */
 export const shortDate = (value) => {
   if (!value) return '';
-  const d = new Date(value);
+  const d = toDate(value);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };

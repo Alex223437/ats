@@ -9,10 +9,13 @@ import {
   Tooltip,
 } from 'recharts';
 import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
 import Segmented from '@/components/ui/Segmented';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
+import SunIcon from '@/assets/svg/sun.svg?react';
 import { money, percent, date, shortDate, tone } from '@/utils/format';
-import { chartAxis, chartGrid, ChartTooltip } from '@/components/ui/chart';
+import { tickerName } from '@/utils/tickers';
+import { axisWidth, chartGrid, ChartTooltip, dateAxis, valueAxis } from '@/components/ui/chart';
 import './DashboardOverview.scss';
 
 const RANGES = [
@@ -22,6 +25,9 @@ const RANGES = [
   { value: 252, label: '1Y', words: 'over 1 year' },
 ];
 
+/** Whole dollars on the axis, cents only for cheap stocks. */
+const axisPrice = (max) => (value) => value.toFixed(max < 20 ? 2 : 0);
+
 /** The main chart of the dashboard: closing prices of the selected ticker. */
 const MiniChart = ({ data = [], ticker, loading = false }) => {
   const [range, setRange] = useState(63);
@@ -29,25 +35,23 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
   if (!ticker) {
     return (
       <Card className="price-chart" title="Price">
-        <p className="price-chart__placeholder">Pick a ticker in the watchlist to see its price.</p>
+        <EmptyState doodle={SunIcon} title="No ticker picked">
+          Add one to the watchlist, for example SPY or AAPL, and its price chart opens here.
+        </EmptyState>
       </Card>
     );
   }
 
-  if (loading) {
+  if (loading || !data.length) {
     return (
-      <Card className="price-chart" title={<span className="ticker">{ticker}</span>}>
-        <div className="price-chart__placeholder">
-          <LoaderSpinner label={`Loading ${ticker} prices`} showLabel />
+      <Card className="price-chart" title={ticker} subtitle={tickerName(ticker)}>
+        <div className="chart-placeholder price-chart__placeholder">
+          {loading ? (
+            <LoaderSpinner label={`Loading ${ticker} prices`} showLabel />
+          ) : (
+            <p>No prices for {ticker} right now. Open the page again in a few minutes.</p>
+          )}
         </div>
-      </Card>
-    );
-  }
-
-  if (!data.length) {
-    return (
-      <Card className="price-chart" title={<span className="ticker">{ticker}</span>}>
-        <p className="price-chart__placeholder">No price data for {ticker} yet.</p>
       </Card>
     );
   }
@@ -56,28 +60,36 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
   const first = points[0];
   const last = points[points.length - 1];
   const change = first?.Close ? (last.Close / first.Close - 1) * 100 : null;
-  const words = RANGES.find((r) => r.value === range)?.words;
+  // A ticker listed not long ago has less history than the range asks for.
+  const period =
+    points.length < range
+      ? `since ${date(first.Date)}`
+      : `${RANGES.find((r) => r.value === range).words} to ${date(last.Date)}`;
+  const max = Math.max(...points.map((p) => p.Close));
+  const axisLabel = axisPrice(max);
 
   return (
     <Card className="price-chart">
       <div className="price-chart__head">
         <div>
-          <p className="price-chart__ticker">
+          <h2 className="price-chart__ticker">
             <span className="ticker">{ticker}</span>
-            <span className="muted">Close {date(last.Date)}</span>
-          </p>
-          <p className="price-chart__price num">{money(last.Close)}</p>
-          {change !== null && (
-            <p className={`price-chart__change num ${tone(change)}`}>
-              {percent(change, { signed: true })} <span className="muted">{words}</span>
-            </p>
-          )}
+            <span className="price-chart__name">{tickerName(ticker)}</span>
+          </h2>
+          <div className="price-chart__now">
+            <p className="price-chart__price num">{money(last.Close)}</p>
+            {change !== null && (
+              <p className="secondary">
+                <span className={tone(change)}>{percent(change, { signed: true })}</span> {period}
+              </p>
+            )}
+          </div>
         </div>
         <Segmented size="sm" label="Period" options={RANGES} value={range} onChange={setRange} />
       </div>
 
       <div className="price-chart__plot">
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={320}>
           <AreaChart data={points} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="price-fill" x1="0" y1="0" x2="0" y2="1">
@@ -86,13 +98,12 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
               </linearGradient>
             </defs>
             <CartesianGrid {...chartGrid} />
-            <XAxis dataKey="Date" tickFormatter={shortDate} minTickGap={48} {...chartAxis} />
+            <XAxis dataKey="Date" tickFormatter={shortDate} minTickGap={56} {...dateAxis} />
             <YAxis
-              orientation="right"
               domain={['auto', 'auto']}
-              tickFormatter={(v) => v.toFixed(0)}
-              width={48}
-              {...chartAxis}
+              tickFormatter={axisLabel}
+              width={axisWidth([axisLabel(max)])}
+              {...valueAxis}
             />
             <Tooltip
               cursor={{ stroke: 'rgba(237,237,237,0.2)', strokeWidth: 1 }}
@@ -105,7 +116,7 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
               strokeWidth={1.5}
               fill="url(#price-fill)"
               dot={false}
-              activeDot={{ r: 3, fill: '#f1632e', stroke: '#141415', strokeWidth: 2 }}
+              activeDot={{ r: 4, fill: '#f1632e', stroke: '#19191b', strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </AreaChart>

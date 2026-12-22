@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import useSettingsApi from '@/hooks/useSettingsApi';
 import Card from '@/components/ui/Card';
+import Field from '@/components/ui/Field';
 import Segmented from '@/components/ui/Segmented';
 
 const NotificationSettingsCard = () => {
@@ -49,33 +50,30 @@ const NotificationSettingsCard = () => {
   ];
 
   return (
-    <Card
-      as="form"
-      onSubmit={handleSave}
-      title="Email notifications"
-      subtitle="Emails go to the address of your account."
-      actions={
-        <Segmented
-          size="sm"
-          label="Email notifications"
-          value={emailAlerts ? 'on' : 'off'}
-          onChange={(v) => setEmailAlerts(v === 'on')}
-          options={[
-            { value: 'on', label: 'On' },
-            { value: 'off', label: 'Off' },
-          ]}
-        />
-      }
-    >
-      <fieldset className="settings-checks" disabled={!emailAlerts}>
-        <legend className="field__label">Email me when</legend>
-        {options.map(([key, text, checked, set]) => (
-          <label key={key} className="check">
-            <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
-            {text}
-          </label>
-        ))}
-      </fieldset>
+    <Card as="form" onSubmit={handleSave}>
+      <div className="form-grid form-grid--3">
+        <Field label="Emails" help="They go to the address of your account.">
+          <Segmented
+            block
+            label="Emails"
+            value={emailAlerts ? 'on' : 'off'}
+            onChange={(v) => setEmailAlerts(v === 'on')}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+          />
+        </Field>
+        <fieldset className="settings-checks form-grid__wide" disabled={!emailAlerts}>
+          <legend className="field__label">Email me when</legend>
+          {options.map(([key, text, checked, set]) => (
+            <label key={key} className="check">
+              <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
+              {text}
+            </label>
+          ))}
+        </fieldset>
+      </div>
       <div className="settings-actions">
         <button type="submit" className="btn btn--primary" disabled={updatingNotifications}>
           {updatingNotifications ? 'Saving…' : 'Save notifications'}

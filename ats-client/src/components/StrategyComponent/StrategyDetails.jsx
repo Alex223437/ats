@@ -1,33 +1,33 @@
 import { Play, Square, ScrollText } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Card from '@/components/ui/Card';
-import EmptyState from '@/components/ui/EmptyState';
 import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
 import RectangleIcon from '@/assets/svg/rectangle.svg?react';
 import { dateTime } from '@/utils/format';
-import { automationLabel, timeframeLabel } from './strategyText';
+import { automationLabel, frequencyLabel, timeframeLabel } from './strategyText';
+
+const STEPS = [
+  'Say when to buy and when to sell with indicator rules, or train a neural network.',
+  'Test it on past prices on the Backtest page.',
+  'Start it. ATS checks your tickers on schedule and records every signal. In fully automatic mode it also places the orders.',
+];
 
 /** What the selected strategy is doing, and the buttons to start, stop and read its log. */
 const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
   if (!strategy) {
     return (
-      <Card title="How a strategy works">
-        <EmptyState doodle={RectangleIcon} compact />
+      <Card
+        title="How a strategy works"
+        actions={<RectangleIcon className="doodle how-it-works__doodle" aria-hidden="true" />}
+      >
         <ol className="how-it-works">
-          <li>
-            <span className="how-it-works__step">1</span>
-            Describe when to buy and when to sell with indicator rules, or train a model.
-          </li>
-          <li>
-            <span className="how-it-works__step">2</span>
-            Test it on past prices on the Backtest page.
-          </li>
-          <li>
-            <span className="how-it-works__step">3</span>
-            Start it. ATS checks your tickers on schedule and records every signal; in fully
-            automatic mode it also places the orders.
-          </li>
+          {STEPS.map((text, index) => (
+            <li key={text}>
+              <span className="how-it-works__step">{index + 1}</span>
+              {text}
+            </li>
+          ))}
         </ol>
       </Card>
     );
@@ -47,7 +47,9 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
 
   return (
     <Card title="Status">
-      <StatusDot tone={running ? 'positive' : 'neutral'}>{running ? 'Running' : 'Stopped'}</StatusDot>
+      <StatusDot tone={running ? 'positive' : 'neutral'}>
+        {running ? 'Running' : 'Stopped'}
+      </StatusDot>
 
       <dl className="facts">
         <div>
@@ -57,7 +59,7 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
         {strategy.market_check_frequency && (
           <div>
             <dt>Checks</dt>
-            <dd>every {strategy.market_check_frequency.toLowerCase()}</dd>
+            <dd>{frequencyLabel(strategy.market_check_frequency)}</dd>
           </div>
         )}
         {strategy.default_timeframe && (
@@ -89,7 +91,11 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
 
       <div className="details-actions">
         {running ? (
-          <button type="button" className="btn btn--secondary btn--block" onClick={() => onStop(strategy.id)}>
+          <button
+            type="button"
+            className="btn btn--secondary btn--block"
+            onClick={() => onStop(strategy.id)}
+          >
             <Square aria-hidden="true" />
             Stop strategy
           </button>
@@ -99,7 +105,11 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
             Start strategy
           </button>
         )}
-        <button type="button" className="btn btn--ghost btn--block" onClick={() => onViewLogs(strategy.id)}>
+        <button
+          type="button"
+          className="btn btn--ghost btn--block"
+          onClick={() => onViewLogs(strategy.id)}
+        >
           <ScrollText aria-hidden="true" />
           Signal log
         </button>

@@ -9,14 +9,16 @@ import { percent, tone } from '@/utils/format';
 /** Result per ticker or per strategy as a ranked list with thin bars. */
 export default function PnLByTickerChart({ data = [], byStrategy = [], loading = false }) {
   const [view, setView] = useState('ticker');
-  const rows = (view === 'ticker'
-    ? (data || []).map((d) => ({ key: d.symbol, name: d.symbol, pnl: d.pnl, mono: true }))
-    : (byStrategy || []).map((d) => ({ key: d.strategy_id, name: d.title, pnl: d.pnl }))
+  const rows = (
+    view === 'ticker'
+      ? (data || []).map((d) => ({ key: d.symbol, name: d.symbol, pnl: d.pnl, ticker: true }))
+      : (byStrategy || []).map((d) => ({ key: d.strategy_id, name: d.title, pnl: d.pnl }))
   ).sort((a, b) => b.pnl - a.pnl);
   const max = Math.max(...rows.map((r) => Math.abs(r.pnl)), 0) || 1;
 
   return (
     <Card
+      className="ranking-card"
       title="Result by"
       actions={
         <Segmented
@@ -38,20 +40,24 @@ export default function PnLByTickerChart({ data = [], byStrategy = [], loading =
           Results per {view} appear after the first closed trades.
         </EmptyState>
       ) : (
-        <ol className="ranking">
-          {rows.map((row) => (
-            <li key={row.key} className="ranking__row">
-              <span className={row.mono ? 'ticker' : 'ranking__name'}>{row.name}</span>
-              <span className={`ranking__value num ${tone(row.pnl)}`}>{percent(row.pnl, { signed: true })}</span>
-              <span className="ranking__track" aria-hidden="true">
-                <span
-                  className={`ranking__bar ${row.pnl >= 0 ? 'is-up' : 'is-down'}`}
-                  style={{ width: `${(Math.abs(row.pnl) / max) * 100}%` }}
-                />
-              </span>
-            </li>
-          ))}
-        </ol>
+        <div className="ranking-card__body">
+          <ol className="ranking">
+            {rows.map((row) => (
+              <li key={row.key} className="ranking__row">
+                <span className={row.ticker ? 'ticker' : 'ranking__name'} title={row.name}>
+                  {row.name}
+                </span>
+                <span className={`num ${tone(row.pnl)}`}>{percent(row.pnl, { signed: true })}</span>
+                <span className="ranking__track" aria-hidden="true">
+                  <span
+                    className={`ranking__bar ${row.pnl >= 0 ? 'is-up' : 'is-down'}`}
+                    style={{ width: `${(Math.abs(row.pnl) / max) * 100}%` }}
+                  />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </Card>
   );

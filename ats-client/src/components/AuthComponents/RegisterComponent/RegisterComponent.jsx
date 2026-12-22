@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
 import Field from '@/components/ui/Field';
+import { reasonOf } from '@/utils/errors';
 import StarIcon from '@/assets/svg/star2.svg?react';
 import AuthLayout from '../AuthLayout';
 import PasswordInput from '../PasswordInput';
 
 const Register = () => {
   const [formData, setFormData] = useState({ username: '', email: '', password: '' });
+  const [error, setError] = useState('');
   const navigate = useNavigate();
   const { registerUser, loading } = useAuth();
 
@@ -16,14 +18,13 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     try {
       await registerUser(formData);
       toast.success('Account created, log in to continue');
       navigate('/login');
     } catch (err) {
-      const detail = err?.response?.data?.detail;
-      const message = Array.isArray(detail) ? detail.map((d) => d.msg).join('\n') : detail;
-      toast.error(message || 'The account was not created, try again');
+      setError(reasonOf(err, 'The account was not created, try again'));
     }
   };
 
@@ -53,7 +54,11 @@ const Register = () => {
             required
           />
         </Field>
-        <Field label="Password" htmlFor="reg-password">
+        <Field
+          label="Password"
+          htmlFor="reg-password"
+          help="At least 8 characters, with a letter and a digit."
+        >
           <PasswordInput
             id="reg-password"
             name="password"
@@ -62,12 +67,16 @@ const Register = () => {
             onChange={handleChange}
           />
         </Field>
-        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={loading}>
+        {error && <p className="auth__error">{error}</p>}
+        <button type="submit" className="btn btn--primary btn--block" disabled={loading}>
           {loading ? 'Creating…' : 'Create account'}
         </button>
       </form>
       <p className="auth__switch">
-        Have an account? <Link to="/login" className="link">Log in</Link>
+        Have an account?{' '}
+        <Link to="/login" className="link">
+          Log in
+        </Link>
       </p>
     </AuthLayout>
   );

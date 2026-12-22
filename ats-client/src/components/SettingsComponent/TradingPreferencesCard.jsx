@@ -4,11 +4,16 @@ import useSettingsApi from '@/hooks/useSettingsApi';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import Segmented from '@/components/ui/Segmented';
+import OrderSize from '@/components/StrategyComponent/OrderSize';
 import { TIMEFRAMES } from '@/components/StrategyComponent/strategyText';
 
 const TradingPreferencesCard = () => {
-  const { fetchTradingPreferences, updateTradingPreferences, tradingPreferences, updatingTradingPrefs } =
-    useSettingsApi();
+  const {
+    fetchTradingPreferences,
+    updateTradingPreferences,
+    tradingPreferences,
+    updatingTradingPrefs,
+  } = useSettingsApi();
 
   const [timeframe, setTimeframe] = useState('1Min');
   const [autoTrading, setAutoTrading] = useState(false);
@@ -51,32 +56,72 @@ const TradingPreferencesCard = () => {
   };
 
   return (
-    <Card
-      as="form"
-      onSubmit={handleSave}
-      title="Defaults for new strategies"
-      subtitle="A new strategy starts with these values; each strategy can change them."
-    >
-      <div className="settings-fields">
-        <Field label="Bar size" hint="The length of one price bar the indicators are computed from.">
-          <Segmented
-            size="sm"
-            label="Bar size"
+    <Card as="form" onSubmit={handleSave}>
+      <div className="form-grid form-grid--3">
+        <Field
+          label="Bar size"
+          htmlFor="pref-timeframe"
+          hint="The length of one price bar the indicators are computed from."
+        >
+          <select
+            id="pref-timeframe"
             value={timeframe}
-            onChange={setTimeframe}
-            options={TIMEFRAMES}
-          />
+            onChange={(e) => setTimeframe(e.target.value)}
+          >
+            {TIMEFRAMES.map((tf) => (
+              <option key={tf.value} value={tf.value}>
+                {tf.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <OrderSize
+          id="pref-amount"
+          amount={tradeAmount}
+          onAmount={setTradeAmount}
+          sizeBy={usePercent ? 'percent' : 'dollars'}
+          onSizeBy={(unit) => setUsePercent(unit === 'percent')}
+          units={['dollars', 'percent']}
+        />
+        <Field
+          label="Stop loss"
+          htmlFor="pref-sl"
+          hint="Sells if the price falls this far below the entry. Works for strategies with a size in shares."
+        >
+          <div className="input-unit">
+            <input
+              id="pref-sl"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="Off"
+              value={stopLoss}
+              onChange={(e) => setStopLoss(e.target.value)}
+            />
+            <span className="input-unit__text">%</span>
+          </div>
         </Field>
         <Field
-          label="Place orders automatically"
-          help={
-            autoTrading
-              ? 'New strategies start in fully automatic mode and place orders on their own.'
-              : 'New strategies only record and email signals; you place orders yourself.'
-          }
+          label="Take profit"
+          htmlFor="pref-tp"
+          hint="Sells once the price rises this far above the entry. Works for strategies with a size in shares."
         >
+          <div className="input-unit">
+            <input
+              id="pref-tp"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="Off"
+              value={takeProfit}
+              onChange={(e) => setTakeProfit(e.target.value)}
+            />
+            <span className="input-unit__text">%</span>
+          </div>
+        </Field>
+        <Field label="Place orders automatically">
           <Segmented
-            size="sm"
+            block
             label="Place orders automatically"
             value={autoTrading ? 'on' : 'off'}
             onChange={(v) => setAutoTrading(v === 'on')}
@@ -86,43 +131,13 @@ const TradingPreferencesCard = () => {
             ]}
           />
         </Field>
-        <div className="form-grid form-grid--3">
-          <Field label="Order size" htmlFor="pref-amount">
-            <div className="input-unit">
-              <input
-                id="pref-amount"
-                type="number"
-                min="0"
-                step="any"
-                value={tradeAmount}
-                onChange={(e) => setTradeAmount(e.target.value)}
-              />
-              <span className="input-unit__text">{usePercent ? '%' : 'USD'}</span>
-            </div>
-          </Field>
-          <Field label="Size in">
-            <Segmented
-              size="sm"
-              label="Size in"
-              value={usePercent ? 'percent' : 'dollars'}
-              onChange={(v) => setUsePercent(v === 'percent')}
-              options={[
-                { value: 'dollars', label: 'Dollars' },
-                { value: 'percent', label: '% of balance' },
-              ]}
-            />
-          </Field>
-        </div>
-        <div className="form-grid">
-          <Field label="Stop loss" htmlFor="pref-sl" hint="Sell if the price falls this far below the entry.">
-            <input id="pref-sl" type="number" min="0" step="any" placeholder="Off" value={stopLoss} onChange={(e) => setStopLoss(e.target.value)} />
-          </Field>
-          <Field label="Take profit" htmlFor="pref-tp" hint="Sell once the price rises this far above the entry.">
-            <input id="pref-tp" type="number" min="0" step="any" placeholder="Off" value={takeProfit} onChange={(e) => setTakeProfit(e.target.value)} />
-          </Field>
-        </div>
       </div>
       <div className="settings-actions">
+        <p className="settings-actions__note">
+          {autoTrading
+            ? 'New strategies place orders on their own.'
+            : 'New strategies only record and email signals, you place the orders.'}
+        </p>
         <button type="submit" className="btn btn--primary" disabled={updatingTradingPrefs}>
           {updatingTradingPrefs ? 'Saving…' : 'Save defaults'}
         </button>

@@ -6,7 +6,6 @@ import App from './App.jsx';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
 import './index.css';
 
 // Routes are relative to the public path of the build ('/' or e.g. '/ats/').

@@ -8,8 +8,12 @@ import './App.scss';
 
 // Lazy pages
 const Dashboard = lazy(() => import('./pages/Dashboard'));
-const LoginComponent = lazy(() => import('./components/AuthComponents/LoginComponent/LoginComponent'));
-const RegisterComponent = lazy(() => import('./components/AuthComponents/RegisterComponent/RegisterComponent'));
+const LoginComponent = lazy(
+  () => import('./components/AuthComponents/LoginComponent/LoginComponent')
+);
+const RegisterComponent = lazy(
+  () => import('./components/AuthComponents/RegisterComponent/RegisterComponent')
+);
 const StrategyPage = lazy(() => import('./pages/Strategy/StrategyPage'));
 const AnalyticsPage = lazy(() => import('./pages/Analytics/AnalyticsPage'));
 const BacktestPage = lazy(() => import('./pages/Backtest/BacktestPage'));
@@ -22,9 +26,10 @@ const toastStyle = {
   background: 'var(--raised)',
   color: 'var(--text)',
   border: '1px solid var(--line-strong)',
-  borderRadius: '10px',
-  padding: '10px 12px',
-  fontSize: '14px',
+  borderRadius: 'var(--radius)',
+  padding: '12px 16px',
+  fontSize: 'var(--fs-body)',
+  lineHeight: '24px',
   boxShadow: 'var(--shadow-float)',
 };
 
@@ -86,7 +91,7 @@ const App = () => {
           duration: 4000,
           style: toastStyle,
           success: { iconTheme: { primary: '#4cc38a', secondary: '#141415' } },
-          error: { iconTheme: { primary: '#e5484d', secondary: '#141415' } },
+          error: { iconTheme: { primary: '#ef6a6e', secondary: '#141415' } },
         }}
       />
     </div>

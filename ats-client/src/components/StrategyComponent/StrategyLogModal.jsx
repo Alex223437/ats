@@ -21,7 +21,12 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
 
   return (
     <div className="modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal__panel modal__panel--wide log" role="dialog" aria-modal="true" aria-labelledby="log-title">
+      <div
+        className="modal__panel modal__panel--wide log"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="log-title"
+      >
         <div className="log__head">
           <div>
             <h2 id="log-title" className="modal__title">
@@ -37,7 +42,7 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
         {logs.length === 0 ? (
           <p className="secondary">This strategy has not recorded any signal yet.</p>
         ) : (
-          <div className="log__table">
+          <div className="log__table table-scroll">
             <table className="table">
               <thead>
                 <tr>
@@ -56,7 +61,7 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
                 {logs.map((log) => (
                   <Fragment key={log.id}>
                     <tr>
-                      <td className="muted tnum">{dateTime(log.created_at)}</td>
+                      <td className="secondary tnum">{dateTime(log.created_at)}</td>
                       <td className="ticker">{log.ticker}</td>
                       <td>
                         <SignalMark action={log.action || 'hold'} />
@@ -82,7 +87,9 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
                     {expandedId === log.id && (
                       <tr>
                         <td colSpan="7" className="log__debug-cell">
-                          <pre className="log__debug">{JSON.stringify(log.debug_data, null, 2)}</pre>
+                          <pre className="log__debug">
+                            {JSON.stringify(log.debug_data, null, 2)}
+                          </pre>
                         </td>
                       </tr>
                     )}

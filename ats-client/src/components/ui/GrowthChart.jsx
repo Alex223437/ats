@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { chartAxis, chartGrid } from './chart';
+import { chartGrid, dateAxis, percentAxis, valueAxis } from './chart';
 import { date, ratioPercent } from '@/utils/format';
 import './ui.scss';
 
@@ -58,12 +58,13 @@ const GrowthChart = ({ data, series }) => (
     <ResponsiveContainer width="100%" height={320}>
       <LineChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
         <CartesianGrid {...chartGrid} />
-        <XAxis dataKey="date" tickFormatter={monthYear} minTickGap={56} {...chartAxis} />
+        <XAxis dataKey="date" tickFormatter={monthYear} minTickGap={56} {...dateAxis} />
         <YAxis
-          orientation="right"
-          width={52}
-          tickFormatter={(v) => `${Math.round(v * 100)}%`}
-          {...chartAxis}
+          {...percentAxis(
+            data.flatMap((point) => series.map((s) => point[s.key])),
+            100
+          )}
+          {...valueAxis}
         />
         <ReferenceLine y={0} stroke="rgba(237,237,237,0.2)" strokeDasharray="3 3" />
         <Tooltip

@@ -9,7 +9,6 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import StarIcon from '@/assets/svg/star1.svg?react';
 import useTradingApi from '@/hooks/useTradingApi';
-import './TradingPage.scss';
 
 const TradingPage = () => {
   const {
@@ -76,9 +75,8 @@ const TradingPage = () => {
               </Link>
             }
           >
-            {brokerError && brokerError !== 'Broker not connected'
-              ? brokerError
-              : 'Orders go to Alpaca. Add the keys of your Alpaca paper account in settings, it trades with virtual money.'}
+            {brokerError ||
+              'Orders go to Alpaca. Add the keys of your Alpaca paper account in settings, it trades with virtual money.'}
           </EmptyState>
         </Card>
       </div>
@@ -88,9 +86,9 @@ const TradingPage = () => {
   return (
     <div className="page">
       {header}
-      <div className="trading">
+      <div className="split">
         <TradeForm onOrderPlaced={() => fetchOrders({ method: 'get', url: '/orders' })} />
-        <div className="trading__tables">
+        <div className="split__main">
           <PositionsTable
             positions={positions}
             loading={!initialLoaded || loadingPositions}

@@ -57,8 +57,13 @@ const AsideBacktest = ({ onRun, running }) => {
   };
 
   return (
-    <Card as="form" className="backtest-form" title="Replay" onSubmit={handleSubmit}>
-      <div className="backtest-form__fields">
+    <Card
+      as="form"
+      className="side-form split__side--sticky"
+      title="Replay"
+      onSubmit={handleSubmit}
+    >
+      <div className="side-form__fields">
         <Field
           label="Strategies"
           hint={`Pick up to ${MAX_STRATEGIES} to compare them on the same days. Buy and hold is always included.`}
@@ -109,7 +114,6 @@ const AsideBacktest = ({ onRun, running }) => {
         <Field label="Period">
           <Segmented
             block
-            size="sm"
             label="Period"
             options={PERIODS}
             value={period}
@@ -175,15 +179,12 @@ const AsideBacktest = ({ onRun, running }) => {
 
       <button
         type="submit"
-        className="btn btn--primary btn--block backtest-form__run"
+        className="btn btn--primary btn--block side-form__submit"
         disabled={running || !strategyIds.length}
       >
         <Play aria-hidden="true" />
         {running ? 'Running…' : 'Run backtest'}
       </button>
-      <p className="field__help backtest-form__note">
-        Runs on past prices only, nothing goes to the broker.
-      </p>
     </Card>
   );
 };

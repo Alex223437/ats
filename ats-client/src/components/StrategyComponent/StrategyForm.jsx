@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { fetchUserStocks } from '../../services/stockService';
-import { fetchStrategyTickers, setStrategyTickers } from '../../services/strategyService';
+import { fetchStrategyTickers } from '../../services/strategyService';
 import { fetchTradingPreferences } from '../../services/tradeService';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import Hint from '@/components/ui/Hint';
 import Segmented from '@/components/ui/Segmented';
-import ConfirmModal from '@/components/ModalComponent/ConfirmModal';
+import EditorActions from './EditorActions';
+import OrderSize from './OrderSize';
 import {
   INDICATORS,
   OPERATORS,
@@ -19,12 +20,6 @@ import {
   TIMEFRAMES,
 } from './strategyText';
 import './StrategyForm.scss';
-
-const SIZE_OPTIONS = [
-  { value: 'shares', label: 'Shares' },
-  { value: 'dollars', label: 'Dollars' },
-  { value: 'percent', label: '% of balance' },
-];
 
 /** One numbered part of the editor. */
 export const FormSection = ({ step, title, hint, children }) => (
@@ -53,7 +48,9 @@ export const TickerPicker = ({ tickers, selected, onChange, disabled }) =>
             className={`chip${on ? ' is-on' : ''}`}
             aria-pressed={on}
             disabled={disabled}
-            onClick={() => onChange(on ? selected.filter((t) => t !== ticker) : [...selected, ticker])}
+            onClick={() =>
+              onChange(on ? selected.filter((t) => t !== ticker) : [...selected, ticker])
+            }
           >
             {ticker}
           </button>
@@ -62,7 +59,7 @@ export const TickerPicker = ({ tickers, selected, onChange, disabled }) =>
     </div>
   );
 
-const StrategyForm = ({ strategy, onSave, onDelete }) => {
+const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
   const [title, setTitle] = useState('');
   const [buySignals, setBuySignals] = useState([]);
   const [sellSignals, setSellSignals] = useState([]);
@@ -81,7 +78,6 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
   const [slTpIsPercent, setSlTpIsPercent] = useState(true);
   const [defaultTimeframe, setDefaultTimeframe] = useState('1H');
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const isEditable = !strategy?.is_enabled;
 
   useEffect(() => {
@@ -133,7 +129,8 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
   }, [strategy]);
 
   const signalsOf = (type) => (type === 'buy' ? buySignals : sellSignals);
-  const setSignalsOf = (type, list) => (type === 'buy' ? setBuySignals(list) : setSellSignals(list));
+  const setSignalsOf = (type, list) =>
+    type === 'buy' ? setBuySignals(list) : setSellSignals(list);
 
   const handleSignalChange = (type, index, field, value) => {
     const list = signalsOf(type).map((s, i) => {
@@ -146,12 +143,19 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
   };
 
   const handleAddSignal = (type) =>
-    setSignalsOf(type, [...signalsOf(type), { indicator: 'RSI', ...INDICATORS.RSI.defaults[type] }]);
+    setSignalsOf(type, [
+      ...signalsOf(type),
+      { indicator: 'RSI', ...INDICATORS.RSI.defaults[type] },
+    ]);
 
   const handleRemoveSignal = (type, index) =>
-    setSignalsOf(type, signalsOf(type).filter((_, i) => i !== index));
+    setSignalsOf(
+      type,
+      signalsOf(type).filter((_, i) => i !== index)
+    );
 
   const sizeBy = useNotional ? 'dollars' : useBalancePercent ? 'percent' : 'shares';
+  const riskAllowed = sizeBy === 'shares';
   const setSizeBy = (value) => {
     setUseNotional(value === 'dollars');
     setUseBalancePercent(value === 'percent');
@@ -168,10 +172,9 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
       return toast.error('Add at least one rule for buying or selling');
     }
 
-    const riskAllowed = !useNotional && !useBalancePercent;
     setSaving(true);
     try {
-      const saved = await onSave({
+      const settings = {
         title,
         buy_signals: buySignals,
         sell_signals: sellSignals,
@@ -188,11 +191,8 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
         sl_tp_is_percent: slTpIsPercent,
         default_timeframe: defaultTimeframe,
         strategy_type: 'custom',
-      });
-
-      if (saved?.id && selectedTickers.length) {
-        await setStrategyTickers(saved.id, selectedTickers);
-      }
+      };
+      await onSave(settings, selectedTickers);
       toast.success(`${title} saved`);
     } catch {
       toast.error('The strategy was not saved, try again');
@@ -205,7 +205,8 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
     <div className="rules">
       {signalsOf(type).length === 0 && (
         <p className="field__help">
-          No {type === 'buy' ? 'buy' : 'sell'} rule: the strategy never {type === 'buy' ? 'buys' : 'sells'}.
+          No {type === 'buy' ? 'buy' : 'sell'} rule: the strategy never{' '}
+          {type === 'buy' ? 'buys' : 'sells'}.
         </p>
       )}
       {signalsOf(type).map((signal, index) => {
@@ -243,32 +244,35 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
                   </option>
                 ))}
               </select>
-              <div className="input-unit">
-                <input
-                  aria-label="Value"
+              <div className="rule__value">
+                <div className="input-unit">
+                  <input
+                    aria-label="Value"
+                    disabled={!isEditable}
+                    type="number"
+                    step="any"
+                    value={signal.value}
+                    onChange={(e) => handleSignalChange(type, index, 'value', e.target.value)}
+                  />
+                  {indicator.unit && <span className="input-unit__text">{indicator.unit}</span>}
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn"
                   disabled={!isEditable}
-                  type="number"
-                  step="any"
-                  value={signal.value}
-                  onChange={(e) => handleSignalChange(type, index, 'value', e.target.value)}
-                />
-                {indicator.unit && <span className="input-unit__text">{indicator.unit}</span>}
+                  onClick={() => handleRemoveSignal(type, index)}
+                  aria-label="Remove rule"
+                  title="Remove rule"
+                >
+                  <X aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                className="icon-btn"
-                disabled={!isEditable}
-                onClick={() => handleRemoveSignal(type, index)}
-                aria-label="Remove rule"
-                title="Remove rule"
-              >
-                <X aria-hidden="true" />
-              </button>
             </div>
             <p className="rule__sentence">
               {known
                 ? `${type === 'buy' ? 'Buy' : 'Sell'} when ${indicator.sentence(operatorWord(signal.operator), signal.value)}.`
-                : 'This rule never holds: its indicator is no longer supported. Choose another one.'}
+                : 'This rule never holds: its indicator is no longer supported. Choose another one.'}{' '}
+              {known && <Hint>{indicator.help}</Hint>}
             </p>
           </div>
         );
@@ -285,17 +289,14 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
     </div>
   );
 
-  const indicatorHelp = Object.values(INDICATORS)
-    .map((i) => `${i.label}: ${i.help}`)
-    .join(' ');
-
   return (
     <Card
       as="form"
       className="editor"
       onSubmit={handleSubmit}
       title={strategy ? strategy.title : 'New strategy'}
-      subtitle="Rules on technical indicators"
+      subtitle="Buys and sells when its indicator rules are met"
+      actions={typeSwitch}
     >
       {strategy?.is_enabled && (
         <p className="editor__notice">This strategy is running. Stop it to change its settings.</p>
@@ -312,7 +313,10 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
             disabled={!isEditable}
           />
         </Field>
-        <Field label="Tickers" help="The strategy checks each selected ticker of your watchlist.">
+        <Field
+          label="Tickers"
+          help={availableTickers.length > 0 && 'The strategy checks each ticker you pick here.'}
+        >
           <TickerPicker
             tickers={availableTickers}
             selected={selectedTickers}
@@ -322,19 +326,40 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
         </Field>
       </FormSection>
 
-      <FormSection step={2} title="When to buy" hint={indicatorHelp}>
+      <FormSection step={2} title="When to buy">
         {renderRules('buy')}
       </FormSection>
 
-      <FormSection step={3} title="When to sell" hint={indicatorHelp}>
+      <FormSection step={3} title="When to sell">
         {renderRules('sell')}
-        <div className="form-grid">
+      </FormSection>
+
+      <FormSection step={4} title="Reading the signal">
+        <div className="form-grid form-grid--3">
+          <Field
+            label="Bar size"
+            htmlFor="strategy-timeframe"
+            hint="The length of one price bar the indicators are computed from."
+          >
+            <select
+              id="strategy-timeframe"
+              disabled={!isEditable}
+              value={defaultTimeframe}
+              onChange={(e) => setDefaultTimeframe(e.target.value)}
+            >
+              {TIMEFRAMES.map((tf) => (
+                <option key={tf.value} value={tf.value}>
+                  {tf.label}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field
             label="Rules combine"
-            hint="With several rules: all of them must hold (AND) or any one is enough (OR)."
+            hint="With several rules: all of them must hold, or any one is enough."
           >
             <Segmented
-              size="sm"
+              block
               label="Rules combine"
               value={signalLogic}
               onChange={setSignalLogic}
@@ -359,14 +384,14 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
                 value={confirmationCandles}
                 onChange={(e) => setConfirmationCandles(Number(e.target.value))}
               />
-              <span className="input-unit__text">bars</span>
+              <span className="input-unit__text">{confirmationCandles === 1 ? 'bar' : 'bars'}</span>
             </div>
           </Field>
         </div>
       </FormSection>
 
-      <FormSection step={4} title="Order size and risk">
-        <div className="form-grid">
+      <FormSection step={5} title="Order size and risk">
+        <div className="form-grid form-grid--3">
           <Field
             label="Order type"
             htmlFor="strategy-order-type"
@@ -384,87 +409,76 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
               <option value="trailing_stop">Trailing stop</option>
             </select>
           </Field>
-          <Field label="Size of each order">
-            <Segmented
-              size="sm"
-              label="Size in"
-              value={sizeBy}
-              onChange={setSizeBy}
-              disabled={!isEditable}
-              options={SIZE_OPTIONS}
-            />
-            <div className="input-unit">
-              <input
-                aria-label="Size of each order"
-                type="number"
-                min="0"
-                step="any"
-                disabled={!isEditable}
-                value={tradeAmount ?? ''}
-                onChange={(e) => setTradeAmount(Number(e.target.value))}
-              />
-              <span className="input-unit__text">
-                {sizeBy === 'shares' ? 'shares' : sizeBy === 'dollars' ? 'USD' : '%'}
-              </span>
-            </div>
-          </Field>
-        </div>
-
-        <div className="form-grid form-grid--3">
+          <OrderSize
+            id="strategy-size"
+            amount={tradeAmount}
+            onAmount={setTradeAmount}
+            sizeBy={sizeBy}
+            onSizeBy={setSizeBy}
+            disabled={!isEditable}
+          />
           <Field
             label="Stop loss"
             htmlFor="strategy-sl"
             hint="Sells automatically if the price falls this far below the entry price."
           >
-            <input
-              id="strategy-sl"
-              type="number"
-              min="0"
-              step="any"
-              placeholder="Off"
-              disabled={!isEditable || sizeBy !== 'shares'}
-              value={stopLoss ?? ''}
-              onChange={(e) => setStopLoss(e.target.value === '' ? null : Number(e.target.value))}
-            />
+            <div className="input-unit">
+              <input
+                id="strategy-sl"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Off"
+                disabled={!isEditable || !riskAllowed}
+                value={(riskAllowed && stopLoss) || ''}
+                onChange={(e) => setStopLoss(e.target.value === '' ? null : Number(e.target.value))}
+              />
+              <span className="input-unit__text">{slTpIsPercent ? '%' : 'USD'}</span>
+            </div>
           </Field>
           <Field
             label="Take profit"
             htmlFor="strategy-tp"
             hint="Sells automatically once the price rises this far above the entry price."
           >
-            <input
-              id="strategy-tp"
-              type="number"
-              min="0"
-              step="any"
-              placeholder="Off"
-              disabled={!isEditable || sizeBy !== 'shares'}
-              value={takeProfit ?? ''}
-              onChange={(e) => setTakeProfit(e.target.value === '' ? null : Number(e.target.value))}
-            />
+            <div className="input-unit">
+              <input
+                id="strategy-tp"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="Off"
+                disabled={!isEditable || !riskAllowed}
+                value={(riskAllowed && takeProfit) || ''}
+                onChange={(e) =>
+                  setTakeProfit(e.target.value === '' ? null : Number(e.target.value))
+                }
+              />
+              <span className="input-unit__text">{slTpIsPercent ? '%' : 'USD'}</span>
+            </div>
           </Field>
           <Field label="Measured in">
             <Segmented
-              size="sm"
+              block
               label="Stop loss and take profit in"
               value={slTpIsPercent ? 'percent' : 'dollars'}
               onChange={(v) => setSlTpIsPercent(v === 'percent')}
-              disabled={!isEditable || sizeBy !== 'shares'}
+              disabled={!isEditable || !riskAllowed}
               options={[
-                { value: 'percent', label: '%' },
-                { value: 'dollars', label: 'USD' },
+                { value: 'percent', label: 'Percent' },
+                { value: 'dollars', label: 'Dollars' },
               ]}
             />
           </Field>
         </div>
-        {sizeBy !== 'shares' && (
+        {!riskAllowed && (
           <p className="field__help">Stop loss and take profit work only with a size in shares.</p>
         )}
       </FormSection>
 
-      <FormSection step={5} title="Automation">
+      <FormSection step={6} title="Automation">
         <div className="form-grid form-grid--3">
-          <Field label="Mode" htmlFor="strategy-mode" help={automationHelp(automationMode)}>
+          <Field label="Mode" htmlFor="strategy-mode" className="form-grid__wide">
             <select
               id="strategy-mode"
               disabled={!isEditable}
@@ -492,53 +506,15 @@ const StrategyForm = ({ strategy, onSave, onDelete }) => {
               ))}
             </select>
           </Field>
-          <Field
-            label="Bar size"
-            htmlFor="strategy-timeframe"
-            hint="The length of one price bar the indicators are computed from."
-          >
-            <select
-              id="strategy-timeframe"
-              disabled={!isEditable}
-              value={defaultTimeframe}
-              onChange={(e) => setDefaultTimeframe(e.target.value)}
-            >
-              {TIMEFRAMES.map((tf) => (
-                <option key={tf.value} value={tf.value}>
-                  {tf.label}
-                </option>
-              ))}
-            </select>
-          </Field>
         </div>
+        <p className="field__help">{automationHelp(automationMode)}</p>
       </FormSection>
 
-      <div className="editor__actions">
-        {strategy && (
-          <button
-            type="button"
-            className="btn btn--danger"
-            disabled={!isEditable}
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete
-          </button>
-        )}
-        <button type="submit" className="btn btn--primary" disabled={!isEditable || saving}>
-          {saving ? 'Saving…' : strategy ? 'Save changes' : 'Create strategy'}
-        </button>
-      </div>
-
-      <ConfirmModal
-        isOpen={confirmDelete}
-        title={`Delete ${strategy?.title}?`}
-        message="The strategy and its settings are removed. This cannot be undone."
-        confirmText="Delete"
-        onConfirm={() => {
-          setConfirmDelete(false);
-          onDelete(strategy.id);
-        }}
-        onCancel={() => setConfirmDelete(false)}
+      <EditorActions
+        strategy={strategy}
+        disabled={!isEditable}
+        saving={saving}
+        onDelete={onDelete}
       />
     </Card>
   );

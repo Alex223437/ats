@@ -1,7 +1,7 @@
 .log {
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - 2 * var(--gap));
 
   &__head {
     display: flex;
@@ -11,7 +11,7 @@
   }
 
   &__table {
-    overflow: auto;
+    overflow-y: auto;
   }
 
   &__result {
@@ -30,8 +30,8 @@
     overflow: auto;
     padding: 12px;
     font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 18px;
+    font-size: var(--fs-caption);
+    line-height: 20px;
     color: var(--text-2);
     background: var(--bg);
     border: 1px solid var(--line);

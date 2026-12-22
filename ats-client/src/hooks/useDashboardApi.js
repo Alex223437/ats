@@ -111,6 +111,7 @@ const useDashboardApi = (selectedStock, stocks) => {
       recentSignals,
       miniChartData,
     },
+    setBrokerInfo,
   };
 };
 
