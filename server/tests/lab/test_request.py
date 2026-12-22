@@ -35,7 +35,7 @@ def test_defaults_follow_methodology():
 @pytest.mark.parametrize(
     "kwargs",
     [
-        {"timeframe": "5Min"},
+        {"timeframe": "15Min"},
         {"adjustment": "none"},
         {"feed": "otc"},
     ],
