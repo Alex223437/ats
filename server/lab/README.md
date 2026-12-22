@@ -37,6 +37,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
 | `lab.forward` | forward test: denní pozice zmrazených strategií po zavření trhu, záznamy s řetězcem hashů, dopočet vynechaných dnů; CLI `python -m lab.forward run / verify` | hotovo |
 | `lab.mirror` | zrcadlo jedné zmrazené strategie na paper účtu Alpaca: jen long, celé kusy, příkazy na otevírací aukci, párování plnění s open, záznamy s řetězcem hashů; CLI `python -m lab.mirror run / verify / check` | hotovo |
+| `lab.evaluation` | vyhodnocení forward testu: zaznamenané pozice přes engine, srovnání s buy-and-hold a rozklad rozdílu mezi záznamy a paper účtem na jednotlivé vlivy; CLI `python -m lab.evaluation` | hotovo |
 | `lab.stats` | testy proti benchmarku s korekcí na výběr: bootstrap Sharpeho poměru, PSR, Deflated Sharpe ratio, Reality Check a SPA nad celým laděním, Holm; CLI `python -m lab.stats` | hotovo |
 
 ## Kanonický formát barů
@@ -271,7 +272,8 @@ REQUIRE_TENSORFLOW=1 pytest
   svého data; záznam zapsaný až po otevření, pro které je určen, má `catch_up: true`
   (nešlo by podle něj obchodovat).
 - Den bez baru některého instrumentu se odmítne a zůstane na další běh.
-- Vyhodnocení (engine nad zaznamenanými pozicemi) je oddělené a dá se opakovat.
+- Vyhodnocení (engine nad zaznamenanými pozicemi, `lab.evaluation`) je oddělené a dá se
+  opakovat.
 - Testy: záznamy obsahují signály zmrazených strategií z barů do svého dne, tvoří
   řetězec, dopočet vynechaných dnů, odmítnutí dne bez dat, zákaz přepsání, změna
   i odstranění záznamu se odhalí; kalendář převádí časy burzy do UTC i v letním čase
@@ -315,6 +317,51 @@ REQUIRE_TENSORFLOW=1 pytest
   částečného, ruční obchod, vynechané dny, odmítnutí cizího stavu účtu, odmítnutý
   příkaz, suchý běh, změna záznamu nebo provedeného záznamu forward testu, mapování
   API Alpaca (opakování po 503, obsazené klientské ID, krátké pozice).
+
+## Vyhodnocení forward testu (`lab.evaluation`, `python -m lab.evaluation`)
+
+```bash
+python -m lab.evaluation --registry <zmrazení> --journal <journal> --mirror <mirror> \
+  [--out evaluation.json]
+```
+
+- Vstup: záznamy `lab.forward` a `lab.mirror` (řetězce hashů se nejdřív ověří) a denní
+  bary. Modely se nenačítají a nic nepočítají, vyhodnocení se dá kdykoli opakovat.
+- Záznamy: zaznamenané pozice každé strategie projdou `lab.engine` se stejnými náklady
+  jako ladění, jeden účet na instrument, portfolio je průměr denních výnosů. Pozice
+  otevřené poslední den zůstávají otevřené (ocenění na close). Počítají se jen dny, jejichž
+  bar je konečný. Do 60 dnů jen celkový výnos a propad, od 60 dnů Sharpeho poměry
+  a `stats.compare_sharpe` proti buy-and-hold.
+- Rozdíl mezi záznamy a paper účtem: žebřík portfolií, kde každý stupeň mění jednu věc,
+  takže se rozdíly sousedních stupňů sečtou přesně na celý rozdíl. Velikost vlivu závisí na
+  pořadí stupňů; pořadí je dané předem, před prvními výsledky.
+
+  | Stupeň | Co se mění |
+  | --- | --- |
+  | `journal` | strategie, jak se vyhodnocuje: long i short, náklady, dividendy |
+  | `long_only` | krátké pozice jsou bez pozice |
+  | `no_costs` | bez modelovaného skluzu a poplatku za půjčení |
+  | `price_only` | bez dividend (paper účet je nepřipisuje) |
+  | `account_rules` | celé kusy podle posledního close a pásmo místo denního vyvažování; pravidla počítá přímo `mirror.plan` |
+  | `traded_days` | jen dny, kdy zrcadlo opravdu obchodovalo |
+  | `filled_quantities` | skutečně vyplněné počty kusů |
+  | `fill_prices` | skutečné ceny plnění místo open |
+  | `reported_value` | hodnota účtu podle Alpaca místo close |
+
+- Plnění a hodnota účtu za den jsou až v dalším záznamu zrcadla, rozdíl je proto známý do
+  obchodního dne před posledním záznamem. K němu: úplnost plnění, skluz vážený objemem
+  (nákup, prodej, proti modelovaným 5 bps), hotovost navíc proti plněním (`other_cash`),
+  neobchodované dny s důvodem, nesoulad držených kusů a splity.
+- Zaznamenané ceny, které zdroj dat později opravil o víc než 1 bps, se vypíšou
+  (`price_revisions`): signál vznikl z ceny, která už v datech není.
+- Známé omezení zrcadla: ráno v den splitu je cena v záznamu ještě před splitem, ale držené
+  kusy už po něm. Zrcadlo proto jednu pozici na den zmenší (split 2:1 na polovinu) a další
+  den ji dokoupí. Pravidla se během testu nemění; vliv zůstává ve stupni `account_rules`.
+- Testy: účet obchoduje skutečný `lab.mirror` proti simulovanému brokerovi se známou
+  hodnotou. Výnosy záznamů podle ručního výpočtu; bezchybný broker má všechny stupně
+  provedení nulové; skluz, částečné plnění, dividendy (nepřipsané i připsané), split,
+  vynechané dny a krátká pozice se objeví právě ve svém stupni; součet stupňů je vždy celý
+  rozdíl; nekonečný bar se nepočítá; změněný záznam a chybějící bar se odmítnou.
 
 ## Statistické testy (`lab.stats`, `python -m lab.stats`)
 

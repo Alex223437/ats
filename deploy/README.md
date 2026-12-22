@@ -135,6 +135,19 @@ paper účtu Alpaca (`python -m lab.mirror`, viz `server/lab/README.md`); zázna
   zapíšou do lokálního klonu) a commity, které nešly pushnout, odešle další běh.
   `mirror.sh --dry-run` naplánuje příkazy a nic nepošle ani nezapíše.
 
+## Vyhodnocení forward testu
+
+Výnosy zmrazených strategií od začátku testu a rozklad rozdílu mezi záznamy a paper účtem
+(`python -m lab.evaluation`, viz `server/lab/README.md`). Běží v aktuálním image serveru,
+jen čte a dá se spustit kdykoli; den se počítá, jakmile je jeho bar konečný (45 min po
+zavření):
+
+```bash
+docker compose -f /opt/ats/deploy/docker-compose.yml run --rm --no-deps -T server \
+  python -m lab.evaluation --registry /forward/frozen/2026-12-18 \
+  --journal /forward/journal --mirror /forward/mirror
+```
+
 ## Walk-forward
 
 Vyhodnocení walk-forward k diplomové práci (`python -m lab.walkforward` a pak
