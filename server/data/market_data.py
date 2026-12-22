@@ -11,8 +11,9 @@ POLYGON_API_KEY = os.getenv("POLYGON_API_KEY")
 
 _data_cache = {}  
 
-def _cache_key(ticker, from_date, to_date):
-    return f"{ticker}_{from_date}_{to_date}"
+def _cache_key(ticker, multiplier, timespan, from_date, to_date):
+    # With the bar size: hourly and daily bars of one period are different series.
+    return f"{ticker}_{multiplier}{timespan}_{from_date}_{to_date}"
 
 class MarketData:
     @staticmethod
@@ -24,7 +25,7 @@ class MarketData:
         if from_date is None:
             from_date = str((datetime.today() - timedelta(days=90)).date())
 
-        key = _cache_key(ticker, from_date, to_date)
+        key = _cache_key(ticker, multiplier, timespan, from_date, to_date)
         if not force_reload and key in _data_cache:
             print(f"Cache: {ticker} ({from_date} → {to_date})")
             return _data_cache[key]

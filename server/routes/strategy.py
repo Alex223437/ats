@@ -69,6 +69,7 @@ def get_strategies(user: User = Depends(get_current_user), db: Session = Depends
         db.query(Strategy)
         .filter(Strategy.user_id == user.id)
         .options(joinedload(Strategy.tickers).joinedload(StrategyTicker.user_stock))
+        .order_by(Strategy.id)
         .all()
     )
     return [serialize_strategy(s) for s in strategies]

@@ -10,7 +10,10 @@ class User(Base):
     password = Column(String, nullable=False)
     created_at = Column(DateTime, default=func.now(), nullable=False)  
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)  
-    stocks = relationship("UserStock", back_populates="user", cascade="all, delete")
+    # In the order they were added, also after a change of a row.
+    stocks = relationship(
+        "UserStock", back_populates="user", cascade="all, delete", order_by="UserStock.id"
+    )
     strategies = relationship("Strategy", back_populates="user", cascade="all, delete")
     brokers = relationship("UserBroker", back_populates="user", cascade="all, delete-orphan")
     signals = relationship("SignalLog", back_populates="user", cascade="all, delete-orphan")

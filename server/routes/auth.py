@@ -8,9 +8,9 @@ from jose import JWTError, jwt
 from database import get_db
 from models.user import User
 from schemas.user import UserCreate, UserResponse
+from services.account_service import ensure_available
 from services.security import get_password_hash, verify_password, create_access_token
 from settings import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, auth_cookie_options
-from models.strategy import Strategy
 
 auth_router = APIRouter()
 
@@ -43,42 +43,14 @@ def get_current_user(
 
 @auth_router.post("/register")
 def register_user(user: UserCreate, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == user.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="A user with this email already exists")
+    ensure_available(db, email=user.email, username=user.username)
 
-    hashed = get_password_hash(user.password)
-    new_user = User(username=user.username, email=user.email, password=hashed)
-
+    new_user = User(
+        username=user.username, email=user.email, password=get_password_hash(user.password)
+    )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
-
-    ml_strategies = [
-        Strategy(
-            user_id=new_user.id,
-            title="TensorFlow Strategy",
-            strategy_type="ml_tf",
-            buy_signals=[],
-            sell_signals=[],
-            signal_logic="AND",
-            confirmation_candles=1,
-            order_type="market",
-            use_notional=False,
-            trade_amount=1,
-            use_balance_percent=False,
-            stop_loss=None,
-            take_profit=None,
-            sl_tp_is_percent=True,
-            default_timeframe="1H",
-            market_check_frequency="1 Hour",
-            automation_mode="NotifyOnly",
-            is_enabled=False
-        )
-    ]
-
-    db.add_all(ml_strategies)
-    db.commit()
 
     return {"message": "Registration successful", "user_id": new_user.id}
 

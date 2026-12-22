@@ -7,6 +7,7 @@ from schemas.user import (
 from database import get_db
 from models.user import User
 from routes.auth import get_current_user
+from services.account_service import ensure_available
 from services.security import get_password_hash
 
 user_router = APIRouter()
@@ -29,6 +30,8 @@ async def update_user_profile(
     db: Session = Depends(get_db)
 ):
     """Update username / email / password"""
+    ensure_available(db, email=settings.email, username=settings.username, user_id=user.id)
+
     if settings.username:
         user.username = settings.username
     if settings.email:
@@ -38,4 +41,4 @@ async def update_user_profile(
 
     db.commit()
     db.refresh(user)
-    return {"success": True, "message": "Профиль обновлён"}
+    return {"success": True, "message": "Profile updated"}

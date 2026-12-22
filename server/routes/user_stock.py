@@ -10,7 +10,7 @@ user_stock_router = APIRouter(prefix="/users/me/stocks", tags=["user_stocks"])
 @user_stock_router.get("/")
 async def get_user_stocks(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Get the user's tracked stocks."""
-    stocks = db.query(UserStock).filter(UserStock.user_id == user.id).all()
+    stocks = db.query(UserStock).filter_by(user_id=user.id).order_by(UserStock.id).all()
     return {"stocks": [stock.ticker for stock in stocks]}
 
 @user_stock_router.post("/add")
