@@ -100,7 +100,7 @@ class FakeBroker:
             "filled_qty": "0",
             "filled_avg_price": None,
             "status": "accepted",
-            "time_in_force": "opg",
+            "time_in_force": "day",
         }
         return self.orders[client_order_id]
 
@@ -206,7 +206,7 @@ def test_slippage_is_a_cost_for_buys_and_sells_alike():
     assert mirror.slippage_bps("buy", 100.0, None) is None
 
 
-def test_the_first_run_sends_market_on_open_orders_for_todays_open(dirs):
+def test_the_first_run_sends_its_orders_for_todays_open(dirs):
     registry_dir, journal, mirror_dir = dirs
     signal = add_signal(dirs, "2026-12-21", "2026-12-22", SIGNAL)
     broker = FakeBroker()
@@ -288,11 +288,11 @@ def test_days_that_cannot_be_traded_are_recorded_as_skipped(dirs):
     assert record["orders"] == [] and len(record["previous"]["fills"]) == 2
 
     # Caught up later (22nd, too late to trade) and on time (23rd); a run at 14:26 UTC
-    # is past the cutoff (9:25 ET) of the opening auction.
+    # is past the cutoff (9:25 ET).
     add_signal(dirs, "2026-12-22", "2026-12-23", SIGNAL, catch_up=True)
     add_signal(dirs, "2026-12-23", "2026-12-24", SIGNAL)
     record = run(dirs, broker, "2026-12-24 14:26")
-    assert record["reason"] == "too late for the opening auction"
+    assert record["reason"] == "too late for the open"
 
     add_signal(dirs, "2026-12-24", "2026-12-25", SIGNAL, catch_up=True)
     record = run(dirs, broker, "2026-12-25 12:45")
@@ -447,9 +447,11 @@ def test_the_paper_broker_maps_alpacas_trading_api(monkeypatch):
         "qty": "250",
         "side": "buy",
         "type": "market",
-        "time_in_force": "opg",
+        "time_in_force": "day",
         "client_order_id": cid,
     }
+    # What a record says about its orders is what the broker was sent.
+    assert f"time_in_force={session.calls[2]['json']['time_in_force']}," in mirror.RULES["order"]
     assert session.calls[0]["headers"]["APCA-API-KEY-ID"] == "mirror-key"
     with pytest.raises(mirror.BrokerError, match="insufficient buying power"):
         broker.submit("BBB", "buy", 1, "mirror-2026-12-22-BBB")

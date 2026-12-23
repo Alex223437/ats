@@ -30,7 +30,7 @@ internet ──HTTPS──> nginx (hostitel)
 | `nginx/ats-demo.olrosa.com.conf` | varianta pod cestou sdíleného hostitele (nepoužívá se) |
 | `deploy.sh` | aktualizace: git pull, build a restart API, build frontendu |
 | `forward.sh` | forward test: denní záznam signálů zmrazených strategií do repozitáře ats-forward (cron) |
-| `mirror.sh` | zrcadlo strategie gboost na vlastním paper účtu Alpaca: příkazy na otevírací aukci před otevřením, záznam do repozitáře ats-forward (cron) |
+| `mirror.sh` | zrcadlo strategie gboost na vlastním paper účtu Alpaca: příkazy odeslané před otevřením, záznam do repozitáře ats-forward (cron) |
 | `walkforward.sh` | walk-forward vyhodnocení (`lab.walkforward` + `lab.stats`) v aktuálním image serveru, výsledky do repozitáře ats-forward (ručně) |
 
 Kde je aplikace publikována, určují dvě hodnoty v `deploy/.env`:
@@ -125,13 +125,14 @@ paper účtu Alpaca (`python -m lab.mirror`, viz `server/lab/README.md`); zázna
     && printf '\nMIRROR_ALPACA_API_KEY=%s\nMIRROR_ALPACA_API_SECRET=%s\n' "$K" "$S" >> .env \
     && unset K S && chmod 600 .env
   ```
-- Připnutý image (`MIRROR_IMAGE`, např. `ats-mirror:2026-12-20`, štítek image serveru
-  z nasazení se zrcadlem): pravidla velikosti a příkazů se během testu nemění.
+- Připnutý image (`MIRROR_IMAGE`, např. `ats-mirror:2026-12-24`, štítek image serveru
+  z nasazení se zrcadlem): nasazení nové verze platformy pravidla zrcadla nezmění. Jediná
+  změna během testu je druh příkazu od 24. 12. 2026 (důvod v `server/lab/README.md`).
 - Kontrola účtu bez obchodování:
   `docker compose -f deploy/docker-compose.yml --profile mirror run --rm mirror
   python -m lab.mirror check --registry /forward/<zmrazení> --journal /forward/journal
   --mirror /forward/mirror`.
-- Cron (UTC). Příkazy na otevírací aukci Alpaca přijímá do 9:28 ET; 12:45 UTC je 7:45 ET
+- Cron (UTC). Zrcadlo posílá příkazy nejpozději v 9:25 ET; 12:45 UTC je 7:45 ET
   v zimě a 8:45 ET v létě. Druhý běh je pojistka: po úspěšném prvním nedělá nic, po
   neúspěšném dokončí práci (už odeslané příkazy najde podle klientského ID):
   ```
