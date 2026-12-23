@@ -3,11 +3,12 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import SignalMark from '@/components/ui/SignalMark';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import { shares } from '@/utils/format';
 import FlowerIcon from '@/assets/svg/flower.svg?react';
 
 const TITLE = 'Running strategies';
 const HINT =
-  'Each running strategy with each of its tickers and the last signal it gave. A dash: no signal yet.';
+  'Each running strategy with each of its tickers, the last signal it gave and the shares it holds.';
 
 const ActiveStrategies = ({ strategies = [], loading }) => (
   <Card title={TITLE} hint={HINT}>
@@ -21,16 +22,27 @@ const ActiveStrategies = ({ strategies = [], loading }) => (
               <th>Strategy</th>
               <th>Ticker</th>
               <th>Last signal</th>
+              <th className="num">Holds</th>
             </tr>
           </thead>
           <tbody>
             {strategies.map((s) => (
               <tr key={s.id}>
-                <td>{s.title}</td>
+                <td>
+                  {s.error ? (
+                    <div className="strategy-cell">
+                      {s.title}
+                      <p className="strategy-error">{s.error}</p>
+                    </div>
+                  ) : (
+                    s.title
+                  )}
+                </td>
                 <td className="ticker">{s.ticker}</td>
                 <td>
                   <SignalMark action={s.last_signal} />
                 </td>
+                <td className="num">{shares(s.holds)}</td>
               </tr>
             ))}
           </tbody>

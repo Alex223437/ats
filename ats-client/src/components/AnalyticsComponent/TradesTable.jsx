@@ -4,30 +4,34 @@ import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import CircleIcon from '@/assets/svg/circle.svg?react';
-import { dateTime, label, money, number } from '@/utils/format';
+import { dateTime, label, money, shares, signedMoney, tone } from '@/utils/format';
 
-const statusTone = (status) =>
-  status === 'filled' || status === 'executed'
-    ? 'positive'
-    : status === 'rejected' || status === 'failed'
-      ? 'negative'
-      : 'neutral';
+const STATES = {
+  filled: ['positive', 'Filled'],
+  partially_filled: ['accent', 'Partly filled'],
+  rejected: ['negative', 'Refused'],
+  lost: ['negative', 'Not received'],
+  canceled: ['neutral', 'Canceled'],
+  expired: ['neutral', 'Expired'],
+  replaced: ['neutral', 'Changed at Alpaca'],
+};
 
-export default function TradesTable({ trades = [], loading = false, filtered = false }) {
-  const hasData = Array.isArray(trades) && trades.length > 0;
+/** The orders of the strategies, what came of them and what the closing ones earned. */
+export default function TradesTable({ orders = [], loading = false, filtered = false }) {
+  const hasData = orders.length > 0;
   return (
-    <Card title={hasData ? `Trades (${trades.length})` : 'Trades'}>
+    <Card title={hasData ? `Orders (${orders.length})` : 'Orders'}>
       {loading ? (
         <SkeletonBlock rows={5} />
       ) : !hasData ? (
         <EmptyState
           doodle={CircleIcon}
-          title={filtered ? 'No trades match the filters' : 'No trades yet'}
+          title={filtered ? 'No orders match the filters' : 'No orders yet'}
           compact
         >
           {filtered
             ? 'Try a longer period, or another strategy or ticker.'
-            : 'Trades of your strategies and your own orders show up here once they happen.'}
+            : 'Orders of the strategies that trade for you show up here. The ones you place by hand are on the Trading page.'}
         </EmptyState>
       ) : (
         <div className="table-scroll">
@@ -37,28 +41,35 @@ export default function TradesTable({ trades = [], loading = false, filtered = f
                 <th>Time</th>
                 <th>Ticker</th>
                 <th>Side</th>
-                <th className="num">Price</th>
+                <th>Because of</th>
                 <th className="num">Shares</th>
+                <th className="num">Price</th>
+                <th className="num">Profit</th>
                 <th>Status</th>
                 <th>Strategy</th>
               </tr>
             </thead>
             <tbody>
-              {trades.map((trade, index) => (
-                <tr key={trade.id ?? index}>
-                  <td className="secondary tnum">{dateTime(trade.timestamp)}</td>
-                  <td className="ticker">{trade.symbol}</td>
-                  <td>
-                    <SignalMark action={trade.action} />
-                  </td>
-                  <td className="num">{money(trade.price)}</td>
-                  <td className="num">{number(trade.quantity, 0)}</td>
-                  <td>
-                    <StatusDot tone={statusTone(trade.status)}>{label(trade.status)}</StatusDot>
-                  </td>
-                  <td className="secondary">{trade.strategy_title || '—'}</td>
-                </tr>
-              ))}
+              {orders.map((order) => {
+                const [statusTone, status] = STATES[order.status] || ['accent', 'Waiting'];
+                return (
+                  <tr key={order.id}>
+                    <td className="secondary tnum">{dateTime(order.time)}</td>
+                    <td className="ticker">{order.symbol}</td>
+                    <td>
+                      <SignalMark action={order.action} />
+                    </td>
+                    <td className="secondary">{label(order.reason)}</td>
+                    <td className="num">{shares(order.quantity)}</td>
+                    <td className="num">{money(order.price)}</td>
+                    <td className={`num ${tone(order.pnl)}`}>{signedMoney(order.pnl)}</td>
+                    <td>
+                      <StatusDot tone={statusTone}>{status}</StatusDot>
+                    </td>
+                    <td className="secondary">{order.strategy}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

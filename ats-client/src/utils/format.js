@@ -24,6 +24,12 @@ export const money = (value) => {
   return number === null ? '—' : withMinus(usd.format(number));
 };
 
+/** $41,250 on an axis; cents only between two whole dollars */
+export const wholeMoney = (value) => {
+  const text = money(value);
+  return text.endsWith('.00') ? text.slice(0, -3) : text;
+};
+
 /** +$412.37 / −$218.00 */
 export const signedMoney = (value) => {
   const number = toNumber(value);

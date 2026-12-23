@@ -12,12 +12,11 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
   const change = (name) => (e) => setValues((prev) => ({ ...prev, [name]: e.target.value }));
 
   const apply = ({ strategyId, ticker, startDate, endDate }) =>
-    onApply?.({
-      strategyId: strategyId || undefined,
+    onApply({
       strategy_id: strategyId || undefined,
       ticker: ticker || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
+      start_date: startDate || undefined,
+      end_date: endDate || undefined,
     });
 
   const handleSubmit = (e) => {

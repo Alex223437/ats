@@ -8,10 +8,10 @@ import {
   ResponsiveContainer,
   Tooltip,
 } from 'recharts';
-import { chartGrid, ChartTooltip, dateAxis, percentAxis, valueAxis } from './chart';
-import { date, percent, shortDate } from '@/utils/format';
+import { chartGrid, ChartTooltip, dateAxis, moneyAxis, valueAxis } from './chart';
+import { date, shortDate, signedMoney } from '@/utils/format';
 
-/** Cumulative result in percent over time, with the zero line for reference. */
+/** Cumulative result in dollars over time, with the zero line for reference. */
 const EquityCurve = ({ data, height = 320 }) => (
   <ResponsiveContainer width="100%" height={height}>
     <AreaChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
@@ -23,16 +23,11 @@ const EquityCurve = ({ data, height = 320 }) => (
       </defs>
       <CartesianGrid {...chartGrid} />
       <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={48} {...dateAxis} />
-      <YAxis {...percentAxis(data.map((p) => p.pnl))} {...valueAxis} />
+      <YAxis {...moneyAxis(data.map((p) => p.pnl))} {...valueAxis} />
       <ReferenceLine y={0} stroke="rgba(237,237,237,0.2)" strokeDasharray="3 3" />
       <Tooltip
         cursor={{ stroke: 'rgba(237,237,237,0.2)', strokeWidth: 1 }}
-        content={
-          <ChartTooltip
-            format={(v) => percent(v, { signed: true })}
-            heading={(p) => date(p.date)}
-          />
-        }
+        content={<ChartTooltip format={signedMoney} heading={(p) => date(p.date)} />}
       />
       <Area
         type="linear"

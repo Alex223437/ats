@@ -10,7 +10,7 @@ import './DashboardOverview.scss';
 const DashboardOverview = ({ selectedStock, stocks, loadingStocks, watchlist }) => {
   const {
     loading,
-    data: { flattenedStrategies, tickerData, brokerInfo, recentSignals, miniChartData },
+    data: { running, tickerData, brokerInfo, recentSignals, miniChartData },
     setBrokerInfo,
   } = useDashboardApi(selectedStock, stocks);
 
@@ -20,7 +20,7 @@ const DashboardOverview = ({ selectedStock, stocks, loadingStocks, watchlist }) 
         ready={!loadingStocks && !loading.broker && !loading.strategies}
         brokerConnected={Boolean(brokerInfo?.account_status)}
         hasTickers={stocks.length > 0}
-        hasRunningStrategy={flattenedStrategies.length > 0}
+        hasRunningStrategy={running.length > 0}
       />
 
       <div className="dashboard__row dashboard__row--rail">
@@ -38,7 +38,7 @@ const DashboardOverview = ({ selectedStock, stocks, loadingStocks, watchlist }) 
       </div>
 
       <div className="dashboard__row">
-        <ActiveStrategies strategies={flattenedStrategies} loading={loading.strategies} />
+        <ActiveStrategies strategies={running} loading={loading.strategies} />
         <RecentSignals signals={recentSignals || []} loading={loading.signals} />
       </div>
     </div>

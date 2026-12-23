@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
-import { dateTime, label, money } from '@/utils/format';
+import { dateTime, money } from '@/utils/format';
 import '@/components/ModalComponent/ConfirmModal.scss';
 import './StrategyLogModal.scss';
 
@@ -51,7 +51,7 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
                   <th>Signal</th>
                   <th className="num">Price</th>
                   <th>Order</th>
-                  <th>Result</th>
+                  <th>What happened</th>
                   <th className="actions">
                     <span className="visually-hidden">Details</span>
                   </th>
@@ -64,15 +64,15 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
                       <td className="secondary tnum">{dateTime(log.created_at)}</td>
                       <td className="ticker">{log.ticker}</td>
                       <td>
-                        <SignalMark action={log.action || 'hold'} />
+                        <SignalMark action={log.action} />
                       </td>
                       <td className="num">{money(log.price)}</td>
                       <td>
                         <StatusDot tone={log.executed ? 'positive' : 'neutral'}>
-                          {log.executed ? 'Placed' : 'Not placed'}
+                          {log.executed ? 'Sent' : 'None'}
                         </StatusDot>
                       </td>
-                      <td className="secondary log__result">{label(log.result)}</td>
+                      <td className="secondary log__result">{log.result || '—'}</td>
                       <td className="actions">
                         <button
                           type="button"

@@ -22,7 +22,7 @@ const EditorActions = ({ strategy, disabled, saving, onDelete }) => {
       <ConfirmModal
         isOpen={confirming}
         title={`Delete ${strategy?.title}?`}
-        message="The strategy and its settings are removed. This cannot be undone."
+        message="Its settings, signals and results are removed for good. Shares it holds stay in your Alpaca account."
         confirmText="Delete"
         onConfirm={() => {
           setConfirming(false);

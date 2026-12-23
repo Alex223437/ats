@@ -4,6 +4,11 @@ import StatusDot from '@/components/ui/StatusDot';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import './AsideLayout.scss';
 
+const stateOf = (strategy) => {
+  if (strategy.last_error) return ['negative', 'Needs attention'];
+  return strategy.is_enabled ? ['positive', 'Running'] : ['neutral', 'Stopped'];
+};
+
 /** All strategies with their state; the selected one opens in the editor. */
 const StrategySidebar = ({ strategies = [], onSelect, onCreate, selectedStrategy, loading }) => (
   <Card
@@ -24,6 +29,7 @@ const StrategySidebar = ({ strategies = [], onSelect, onCreate, selectedStrategy
       <ul className="watchlist__list">
         {strategies.map((strategy) => {
           const selected = selectedStrategy?.id === strategy.id;
+          const [tone, state] = stateOf(strategy);
           return (
             <li key={strategy.id} className={`watchlist__row${selected ? ' is-selected' : ''}`}>
               <button
@@ -34,9 +40,7 @@ const StrategySidebar = ({ strategies = [], onSelect, onCreate, selectedStrategy
               >
                 <span className="strategy-list__title">{strategy.title || 'Untitled'}</span>
                 <span className="strategy-list__meta">
-                  <StatusDot tone={strategy.is_enabled ? 'positive' : 'neutral'}>
-                    {strategy.is_enabled ? 'Running' : 'Stopped'}
-                  </StatusDot>
+                  <StatusDot tone={tone}>{state}</StatusDot>
                   {strategy.tickers?.length > 0 && (
                     <span className="strategy-list__tickers">{strategy.tickers.join(', ')}</span>
                   )}

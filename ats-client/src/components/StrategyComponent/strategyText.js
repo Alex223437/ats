@@ -46,20 +46,20 @@ export const OPERATORS = [
 
 export const operatorWord = (op) => OPERATORS.find((o) => o.value === (op || '>'))?.label || op;
 
+export const ALERTS = 'NotifyOnly';
+
 export const AUTOMATION_MODES = [
-  { value: 'Manual', label: 'Manual' },
-  { value: 'NotifyOnly', label: 'Notify only' },
-  { value: 'SemiAuto', label: 'Semi-automatic' },
-  { value: 'FullAuto', label: 'Fully automatic' },
+  { value: ALERTS, label: 'Tell me' },
+  { value: 'FullAuto', label: 'Trade for me' },
 ];
+
+/** The former modes Manual and SemiAuto never did anything but notify. */
+export const modeOf = (strategy) => (strategy.automation_mode === 'FullAuto' ? 'FullAuto' : ALERTS);
 
 export const automationHelp = (mode) =>
   mode === 'FullAuto'
-    ? 'Places an order at Alpaca on every signal, with the order settings above.'
+    ? 'Buys on a buy signal and sells what it bought on a sell signal, at market. Orders go to your Alpaca account.'
     : 'Records every signal and, with email alerts on in settings, emails it to you. You place orders yourself.';
-
-export const automationLabel = (mode) =>
-  AUTOMATION_MODES.find((m) => m.value === mode)?.label || mode || '—';
 
 export const CHECK_FREQUENCIES = ['1 Minute', '5 Minutes', '15 Minutes', '1 Hour', '1 Day'];
 

@@ -8,8 +8,8 @@ export default function EquityCurveChart({ data = [], loading = false }) {
   const hasData = Array.isArray(data) && data.length > 0;
   return (
     <Card
-      title="Equity curve"
-      hint="The running total of your result in percent over the period. The dashed line is zero."
+      title="Profit over time"
+      hint="The running total of closed trades in dollars. The dashed line is zero."
     >
       {loading ? (
         <div className="chart-placeholder">

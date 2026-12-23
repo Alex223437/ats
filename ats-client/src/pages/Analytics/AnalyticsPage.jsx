@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import useAnalyticsData from '../../hooks/useAnalyticsData';
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import api from '@/services/apiService';
 import AsideFiltersAnalytics from '../../components/AsideComponent/AsideFiltersAnalytics';
 import KpiCards from '../../components/AnalyticsComponent/KpiCards';
 import EquityCurveChart from '../../components/AnalyticsComponent/EquityCurveChart';
@@ -11,27 +12,21 @@ import './AnalyticsPage.scss';
 const AnalyticsPage = () => {
   // Everything at first; the filters narrow it down.
   const [filters, setFilters] = useState({});
-  const {
-    overview,
-    strategiesPnl,
-    topTickers,
-    equityCurve,
-    trades,
-    fetchOverview,
-    fetchStrategiesPnl,
-    fetchTopTickers,
-    fetchEquityCurve,
-    fetchTrades,
-  } = useAnalyticsData();
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const swallow = () => {};
-    fetchOverview(filters).catch(swallow);
-    fetchStrategiesPnl(filters).catch(swallow);
-    fetchTopTickers(filters).catch(swallow);
-    fetchEquityCurve(filters).catch(swallow);
-    fetchTrades(filters).catch(swallow);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only the answer to the latest filters counts.
+    let current = true;
+    setLoading(true);
+    api
+      .get('/analytics', { params: filters })
+      .then(({ data }) => current && setResult(data))
+      .catch(() => current && toast.error('Could not load the results, try again'))
+      .finally(() => current && setLoading(false));
+    return () => {
+      current = false;
+    };
   }, [filters]);
 
   const filtered = Object.values(filters).some(Boolean);
@@ -40,20 +35,20 @@ const AnalyticsPage = () => {
     <div className="page">
       <PageHeader
         title="Analytics"
-        description="How your strategies and trades have done, as a whole or for one strategy, ticker or period."
+        description="What your strategies earned, as a whole or for one strategy, ticker or period."
       />
       <div className="analytics">
         <AsideFiltersAnalytics onApply={setFilters} applied={filtered} />
-        <KpiCards data={overview.data} loading={overview.loading} />
+        <KpiCards summary={result?.summary} loading={loading} />
         <div className="analytics__row">
-          <EquityCurveChart data={equityCurve.data} loading={equityCurve.loading} />
+          <EquityCurveChart data={result?.curve} loading={loading} />
           <PnLByTickerChart
-            data={topTickers.data}
-            byStrategy={strategiesPnl.data}
-            loading={topTickers.loading}
+            byTicker={result?.by_ticker}
+            byStrategy={result?.by_strategy}
+            loading={loading}
           />
         </div>
-        <TradesTable trades={trades.data} loading={trades.loading} filtered={filtered} />
+        <TradesTable orders={result?.orders} loading={loading} filtered={filtered} />
       </div>
     </div>
   );
