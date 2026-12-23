@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Forward test, once per trading day after the US close (cron on the VPS, see README):
+# Forward test, every trading day after the US evening session (cron on the VPS, see README):
 # the frozen strategies' positions for the next open go to the journal in the
 # ats-forward repository, which is committed and pushed (an external timestamp).
-# Missed trading days are caught up in order; a day whose bars are not final yet
-# is left for the next run.
+# Cron repeats it twice before the next open: a run after a successful one finds nothing to
+# do, a run after a failed one (no network, a bar still missing) writes the record in time.
+# Missed trading days are caught up in order.
 #
 # Settings in deploy/.env: FORWARD_IMAGE (the pinned image the strategies run with),
 # FORWARD_REGISTRY (the freeze inside the clone, e.g. frozen/2026-12-18) and
@@ -29,9 +30,15 @@ exec 9>/run/lock/ats-forward.lock
 flock -w 900 9 || { echo "another forward or mirror run is still going"; exit 1; }
 
 export GIT_SSH_COMMAND="ssh -i /root/.ssh/ats_forward_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github"
-# A failed pull (GitHub down, a diverged clone) must not stop the run: the records
-# are written locally and pushed by a later run.
-git -C "$FORWARD_DIR" pull -q --ff-only || echo "    pull failed, going on with the local clone"
+export GIT_AUTHOR_NAME="ATS forward (server)" GIT_AUTHOR_EMAIL=alex223437@gmail.com
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+# A failed pull (GitHub down) must not stop the run: the records are written locally and
+# pushed by a later run. Rebase, because somebody may have committed on GitHub meanwhile;
+# with --ff-only the two would part for good and no record would be published any more.
+if ! git -C "$FORWARD_DIR" pull -q --rebase; then
+    git -C "$FORWARD_DIR" rebase --abort 2>/dev/null || true
+    echo "    pull failed, going on with the local clone"
+fi
 
 echo "==> $(date -u +%FT%TZ) forward run ($FORWARD_IMAGE, $FORWARD_REGISTRY)"
 status=0
@@ -48,8 +55,9 @@ fi
 if git -C "$FORWARD_DIR" diff --cached --quiet; then
     echo "    no new records"
 else
-    git -C "$FORWARD_DIR" -c user.name="ATS forward (server)" -c user.email=alex223437@gmail.com \
-        commit -q -m "Journal $(date -u +%F)"
+    # Named after the trading day; in UTC it is already the next one.
+    LAST="$(ls "$FORWARD_DIR"/journal/*/*.json | tail -n 1)"
+    git -C "$FORWARD_DIR" commit -q -m "Journal $(basename "$LAST" .json)"
 fi
 # Pushes commits an earlier failed push left behind as well.
 if [ "$(git -C "$FORWARD_DIR" rev-list --count origin/main..HEAD)" -gt 0 ]; then

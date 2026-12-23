@@ -16,6 +16,9 @@ in order, each from bars up to its own date only; a record written after the ope
 is meant for is marked ``catch_up`` (it could not have been traded). The journal lives in
 the ats-forward repository, where every commit timestamps the records. The evaluation
 (``lab.engine`` on the recorded positions) is separate and can be repeated.
+
+``compare`` answers whether the forward test trades what a backtest would: it runs the
+frozen strategies over the whole history as it stands today and compares every record.
 """
 
 from __future__ import annotations
@@ -37,10 +40,14 @@ from . import registry
 from .data import AlpacaBarSource, BarRequest, frame_fingerprint
 from .features import HISTORY_BARS
 from .models import ProbabilityStrategy
+from .universe import DATA_START
 
 FORMAT = 1
-# The daily bar is final some time after the close (SIP data are served with a delay).
-READY_AFTER = pd.Timedelta(minutes=45)
+# The prices of a daily bar are final soon after the close, but its volume counts the evening
+# session as well (four hours, on short days too). The models were trained on whole volumes,
+# so a record waits for the evening to end. SIP data are served 15 minutes late.
+PRICES_READY_AFTER = pd.Timedelta(minutes=45)
+READY_AFTER = pd.Timedelta(hours=4, minutes=20)
 # Calendar days fetched before a trading day: more than HISTORY_BARS trading days.
 LOOKBACK_DAYS = 800
 EXCHANGE_TZ = "America/New_York"
@@ -268,11 +275,49 @@ def run(
     return written
 
 
+def compare(registry_dir: Path | str, journal: Path | str, source: BarSource) -> dict[str, Any]:
+    """Every record against its strategies run over the whole history known today.
+
+    That is how a backtest computes the same days. A difference means that a bar was
+    completed or corrected after the record was written, or that a signal depends on more
+    than the last ``HISTORY_BARS`` bars.
+    """
+    registry_dir, journal = Path(registry_dir), Path(journal)
+    verify(journal, registry_dir)
+    records = [json.loads(path.read_text()) for path in record_paths(journal)]
+    if not records:
+        raise ForwardError("the journal is empty")
+    frozen = registry.load_registry(registry_dir)
+    result: dict[str, Any] = {
+        name: {"positions": 0, "changed": [], "probability_changes": []} for name in frozen
+    }
+    for symbol in sorted(records[0]["bars"]):
+        bars = source.get_bars(BarRequest(symbol, DATA_START, records[-1]["day"]))
+        row = {stamp.date().isoformat(): i for i, stamp in enumerate(bars.index)}
+        for name, item in frozen.items():
+            signal, found = item.strategy.signal(bars).to_numpy(), result[name]
+            learned = isinstance(item.strategy, ProbabilityStrategy)
+            chance = item.strategy.probability_up(bars).to_numpy() if learned else None
+            for record in records:
+                day, seen = record["day"], record["positions"][name][symbol]
+                now = float(signal[row[day]])
+                found["positions"] += 1
+                if seen != now:
+                    change = {"day": day, "symbol": symbol, "recorded": seen, "history": now}
+                    found["changed"].append(change)
+                if chance is not None:
+                    before = record["probabilities"][name][symbol]
+                    found["probability_changes"].append(
+                        math.nan if before is None else abs(before - float(chance[row[day]]))
+                    )
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m lab.forward", description=__doc__.split("\n")[0]
     )
-    parser.add_argument("command", choices=("run", "verify"))
+    parser.add_argument("command", choices=("run", "verify", "compare"))
     parser.add_argument("--registry", required=True, help="directory of the frozen strategies")
     parser.add_argument("--journal", required=True, help="directory of the daily records")
     parser.add_argument("--until", help="last trading day to write (default: all final ones)")
@@ -280,6 +325,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "verify":
         count = verify(Path(args.journal), Path(args.registry))
         print(f"{count} records, hash chain intact")
+        return 0
+    if args.command == "compare":
+        for name, found in compare(args.registry, args.journal, AlpacaBarSource()).items():
+            changes = found["probability_changes"]
+            chance = f", probabilities by at most {max(changes):.4f}" if changes else ""
+            print(
+                f"{name:<14} {found['positions']} positions, "
+                f"{len(found['changed'])} differ from the whole history{chance}"
+            )
+            for change in found["changed"]:
+                print("    {day} {symbol}: {recorded:+.0f}, now {history:+.0f}".format(**change))
         return 0
     until = dt.date.fromisoformat(args.until) if args.until else None
     written = run(

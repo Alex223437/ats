@@ -78,9 +78,10 @@ def load_records(directory: Path) -> list[dict[str, Any]]:
 
 
 def final_days(calendar: forward.Calendar, first: dt.date, now: pd.Timestamp) -> list[dt.date]:
-    """The trading days from ``first`` on whose daily bar is final."""
+    """The trading days from ``first`` on whose prices are final."""
     sessions = calendar.sessions(first, now.tz_convert(forward.EXCHANGE_TZ).date())
-    return [s.day for s in sessions if s.day >= first and s.close + forward.READY_AFTER <= now]
+    ready = forward.PRICES_READY_AFTER
+    return [s.day for s in sessions if s.day >= first and s.close + ready <= now]
 
 
 def load_prices(

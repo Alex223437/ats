@@ -30,9 +30,14 @@ exec 9>/run/lock/ats-forward.lock
 flock -w 900 9 || { echo "another forward or mirror run is still going"; exit 1; }
 
 export GIT_SSH_COMMAND="ssh -i /root/.ssh/ats_forward_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github"
-# A failed pull (GitHub down, a diverged clone) must not stop the run: the records
-# are written locally and pushed by a later run.
-git -C "$FORWARD_DIR" pull -q --ff-only || echo "    pull failed, going on with the local clone"
+export GIT_AUTHOR_NAME="ATS forward (server)" GIT_AUTHOR_EMAIL=alex223437@gmail.com
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+# A failed pull must not stop the run, a commit made elsewhere must not part the clone from
+# GitHub (see forward.sh).
+if ! git -C "$FORWARD_DIR" pull -q --rebase; then
+    git -C "$FORWARD_DIR" rebase --abort 2>/dev/null || true
+    echo "    pull failed, going on with the local clone"
+fi
 
 echo "==> $(date -u +%FT%TZ) mirror run ($MIRROR_IMAGE)"
 status=0
@@ -50,8 +55,7 @@ fi
 if git -C "$FORWARD_DIR" diff --cached --quiet; then
     echo "    no new record"
 else
-    git -C "$FORWARD_DIR" -c user.name="ATS forward (server)" -c user.email=alex223437@gmail.com \
-        commit -q -m "Mirror $(date -u +%F)"
+    git -C "$FORWARD_DIR" commit -q -m "Mirror $(date -u +%F)"
 fi
 # Pushes commits an earlier failed push left behind as well.
 if [ "$(git -C "$FORWARD_DIR" rev-list --count origin/main..HEAD)" -gt 0 ]; then
