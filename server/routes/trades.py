@@ -1,99 +1,85 @@
-from fastapi import APIRouter, Depends, HTTPException
+"""The Trading page: positions and orders of the connected account, orders by hand.
+
+A request the broker refuses raises ``BrokerError``; main.py answers with its reason.
+"""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from models import User, UserBroker
+
 from database import get_db
-from services.alpaca_service import (
-    get_positions,
-    get_open_orders,
-    place_order,
-    cancel_order,
-    close_position
-)
-from pydantic import BaseModel
-from routes.auth import get_current_user
-from pydantic import BaseModel, model_validator
-from typing import Optional
+from routes.auth import CurrentUser
+from routes.broker import broker_of
+from schemas.order import OrderCreate
+from schemas.ticker import Ticker
+from services.alpaca import AlpacaAccount, account_of
 
 trades_router = APIRouter()
 
-class OrderSchema(BaseModel):
-    symbol: str
-    side: str
-    order_type: str
-    time_in_force: str
+LATEST_ORDERS = 50
 
-    qty: Optional[float] = None
-    notional: Optional[float] = None
 
-    limit_price: Optional[float] = None
-    stop_price: Optional[float] = None
-    trail_price: Optional[float] = None
-    trail_percent: Optional[float] = None
+def connected_account(user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> AlpacaAccount:
+    return account_of(broker_of(user, db))
 
-    @model_validator(mode="after")
-    def validate_qty_or_notional(self):
-        if not self.qty and not self.notional:
-            raise ValueError("Either 'qty' or 'notional' must be provided")
 
-        if self.qty and self.notional:
-            raise ValueError("You cannot provide both 'qty' and 'notional'")
+Account = Annotated[AlpacaAccount, Depends(connected_account)]
 
-        if self.notional:
-            if self.order_type != "market" or self.time_in_force != "day":
-                raise ValueError("Notional orders are only allowed with 'market' order type and 'day' time in force")
 
-        return self
+def _number(value: Any) -> float | None:
+    return None if value is None else float(value)
 
-def get_broker_or_404(user: User, db: Session) -> UserBroker:
-    broker = db.query(UserBroker).filter_by(user_id=user.id, broker="alpaca").first()
-    if not broker:
-        raise HTTPException(status_code=404, detail="Alpaca broker not connected")
-    return broker
+
+def _order(order: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": order["id"],
+        "symbol": order["symbol"],
+        "side": order["side"],
+        "type": order["type"],
+        "status": order["status"],
+        "qty": _number(order.get("qty")),  # None for an amount in dollars
+        "notional": _number(order.get("notional")),
+        "filled_qty": _number(order.get("filled_qty")),
+        "filled_avg_price": _number(order.get("filled_avg_price")),
+        "submitted_at": order.get("submitted_at"),
+        "filled_at": order.get("filled_at"),
+    }
 
 
 @trades_router.get("/trades")
-async def get_trades(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    broker = get_broker_or_404(user, db)
-    return get_positions(broker)
+def get_positions(account: Account):
+    numbers = (
+        "qty",
+        "avg_entry_price",
+        "current_price",
+        "market_value",
+        "unrealized_pl",
+        "unrealized_plpc",
+    )
+    return [
+        {"symbol": position["symbol"], **{name: _number(position.get(name)) for name in numbers}}
+        for position in account.positions()
+    ]
 
 
 @trades_router.get("/orders")
-async def get_orders(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    broker = get_broker_or_404(user, db)
-    return get_open_orders(broker)
+def get_orders(account: Account):
+    """The latest orders in any state: a market order fills before the page can show it."""
+    return [_order(order) for order in account.orders("all", LATEST_ORDERS)]
 
 
 @trades_router.post("/orders")
-async def create_order(
-    order: OrderSchema,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    broker = get_broker_or_404(user, db)
-    return place_order(broker, **order.dict())
+def create_order(order: OrderCreate, account: Account):
+    return _order(account.submit(order.to_alpaca()))
 
 
 @trades_router.delete("/orders/{order_id}")
-async def delete_order(
-    order_id: str,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    broker = get_broker_or_404(user, db)
-    return cancel_order(broker, order_id)
+def cancel_order(order_id: str, account: Account):
+    account.cancel(order_id)
+    return {"message": "Order canceled"}
 
 
 @trades_router.delete("/trades/{symbol}")
-async def delete_trade(
-    symbol: str,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    broker = get_broker_or_404(user, db)
-    return close_position(broker, symbol)
+def close_position(symbol: Ticker, account: Account):
+    return _order(account.close(symbol))

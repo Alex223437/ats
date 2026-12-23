@@ -1,48 +1,51 @@
-from fastapi import APIRouter, HTTPException, Depends, Request, Response
-from fastapi.responses import JSONResponse
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from datetime import timedelta
-from jose import JWTError, jwt
 
 from database import get_db
 from models.user import User
 from schemas.user import UserCreate, UserResponse
-from services.account_service import ensure_available
-from services.security import get_password_hash, verify_password, create_access_token
-from settings import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, auth_cookie_options
+from services.account_service import ensure_available, find_by_login
+from services.security import (
+    create_session_token,
+    get_password_hash,
+    user_of_token,
+    verify_password,
+)
+from settings import ACCESS_TOKEN_EXPIRE_MINUTES, auth_cookie_options
 
 auth_router = APIRouter()
 
+SESSION_COOKIE = "access_token"
 
-def get_token_from_cookie(request: Request) -> str:
-    token = request.cookies.get("access_token")
+
+def start_session(response: Response, user: User) -> None:
+    """Give the browser a new session cookie; it lives as long as the token inside."""
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=create_session_token(user),
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        **auth_cookie_options(),
+    )
+
+
+def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> User:
+    token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return token
+    user = user_of_token(token, db)
+    if user is None:
+        raise HTTPException(status_code=401, detail="The session has ended, log in again")
+    return user
 
 
-def get_current_user(
-    token: str = Depends(get_token_from_cookie),
-    db: Session = Depends(get_db)
-) -> User:
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        if not email:
-            raise HTTPException(status_code=401, detail="Authorization error")
-
-        user = db.query(User).filter(User.email == email).first()
-        if not user:
-            raise HTTPException(status_code=401, detail="User not found")
-
-        return user
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @auth_router.post("/register")
-def register_user(user: UserCreate, db: Session = Depends(get_db)):
+def register_user(user: UserCreate, db: Annotated[Session, Depends(get_db)]):
     ensure_available(db, email=user.email, username=user.username)
 
     new_user = User(
@@ -57,72 +60,30 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
 
 @auth_router.post("/token")
 def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db)
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
 ):
-    user = (
-        db.query(User)
-        .filter((User.email == form_data.username) | (User.username == form_data.username))
-        .first()
-    )
-
-    if not user or not verify_password(form_data.password, user.password):
+    user = find_by_login(db, form_data.username)
+    if user is None or not verify_password(form_data.password, user.password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
-
-    access_token = create_access_token(
-        data={"sub": user.email},
-        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    )
-
-    response = JSONResponse(content={"message": "Login successful"})
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=60 * 60 * 24,
-        **auth_cookie_options(),
-    )
-    return response
+    start_session(response, user)
+    return {"message": "Login successful"}
 
 
 @auth_router.get("/users/me", response_model=UserResponse)
-def read_users_me(current_user: User = Depends(get_current_user)):
+def read_users_me(current_user: CurrentUser):
     return current_user
 
 
 @auth_router.get("/refresh")
-def refresh_token(
-    request: Request,
-    response: Response,
-    token: str = Depends(get_token_from_cookie),
-    db: Session = Depends(get_db)
-):
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email = payload.get("sub")
-
-        if not email:
-            raise HTTPException(status_code=401, detail="Unauthorized")
-
-        user = db.query(User).filter(User.email == email).first()
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-
-        new_token = create_access_token(data={"sub": user.email})
-
-        response.set_cookie(
-            key="access_token",
-            value=new_token,
-            max_age=60 * 60 * 24,
-            **auth_cookie_options(),
-        )
-        return {"message": "Token refreshed"}
-
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+def refresh_token(response: Response, user: CurrentUser):
+    """A new token for a session that is still valid; the page asks while it is open."""
+    start_session(response, user)
+    return {"message": "Token refreshed"}
 
 
 @auth_router.post("/logout")
-def logout():
-    response = JSONResponse(content={"message": "Logged out"})
-    response.delete_cookie("access_token", **auth_cookie_options())
-    return response
+def logout(response: Response):
+    response.delete_cookie(SESSION_COOKIE, **auth_cookie_options())
+    return {"message": "Logged out"}

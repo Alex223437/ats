@@ -18,6 +18,11 @@ WORKDIR /app
 COPY requirements.lock .
 RUN pip install -r requirements.lock
 
+# Later additions in a thin layer of their own: the one above takes 3 GB and is shared with
+# the pinned images of the forward test and the mirror.
+COPY requirements-added.lock .
+RUN pip install --no-deps -r requirements-added.lock
+
 COPY . .
 
 EXPOSE 8000

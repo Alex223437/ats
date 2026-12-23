@@ -2,7 +2,7 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "tests/platform"]  # the second one for fake_alpaca.py
 addopts = ["--import-mode=importlib", "-ra"]
 
 [tool.ruff]
@@ -28,7 +28,23 @@ include = [
     "routes/preferences.py",
     "routes/settings.py",
     "routes/advisor.py",
+    "routes/auth.py",
+    "routes/broker.py",
+    "routes/stock.py",
+    "routes/trades.py",
+    "routes/user.py",
+    "routes/user_stock.py",
+    "schemas/broker.py",
+    "schemas/order.py",
+    "schemas/ticker.py",
+    "schemas/user.py",
+    "models/broker.py",
+    "services/alpaca.py",
+    "services/encryption.py",
+    "services/prices.py",
     "data/automation_data.py",
+    "alembic/versions/4d1f0a7c92be_encrypt_broker_keys.py",
+    "alembic/versions/7a90c5e3d148_remove_links_to_removed_tickers.py",
 ]
 
 [tool.ruff.lint]
@@ -39,6 +55,7 @@ known-first-party = [
     "ai_model",
     "data",
     "database",
+    "fake_alpaca",
     "lab",
     "models",
     "routes",

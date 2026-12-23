@@ -46,7 +46,7 @@ class FakeSMTP:
 def load_service(monkeypatch):
     """Import the module afresh with the given SMTP environment (a local .env is ignored).
 
-    The module checks its configuration at import time, so it is imported per test and
+    The module reads its configuration at import time, so it is imported per test and
     dropped afterwards; smtplib is replaced by FakeSMTP for the duration of the test.
     """
 
@@ -118,6 +118,8 @@ def test_send_errors_are_reported_not_raised(load_service, monkeypatch, capsys):
     assert "Email error to user@example.com: STARTTLS refused" in capsys.readouterr().out
 
 
-def test_missing_credentials_are_refused(load_service):
-    with pytest.raises(ValueError, match="SMTP credentials"):
-        load_service(SMTP_USER="ats@example.com")
+def test_without_credentials_the_platform_runs_and_sends_nothing(load_service, capsys):
+    service = load_service(SMTP_USER="ats@example.com")
+    service.send_signal_notification("user@example.com", "SPY", "buy", 101.0)
+    assert FakeSMTP.instances == []
+    assert "not set up" in capsys.readouterr().out
