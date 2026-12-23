@@ -9,7 +9,9 @@ class UserStock(Base):
     ticker = Column(String, nullable=False)
 
     user = relationship("User", back_populates="stocks")
-    strategy_links = relationship("StrategyTicker", back_populates="user_stock")
+    # Without the cascade a removed ticker left its links behind with nothing at the end.
+    strategy_links = relationship(
+        "StrategyTicker", back_populates="user_stock", cascade="all, delete-orphan"
+    )
 
-
-    __table_args__ = (UniqueConstraint('user_id', 'ticker'),) 
+    __table_args__ = (UniqueConstraint('user_id', 'ticker'),)

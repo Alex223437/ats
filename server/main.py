@@ -1,7 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from database import engine
 from routes.advisor import advisor_router
@@ -18,6 +19,7 @@ from routes.trades import trades_router
 from routes.user import user_router
 from routes.user_stock import user_stock_router
 from scheduler import start_strategy_scheduler, stop_strategy_scheduler
+from services.alpaca import BrokerError
 from settings import CORS_ORIGINS, validate_settings
 
 
@@ -44,6 +46,14 @@ if CORS_ORIGINS:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+
+@app.exception_handler(BrokerError)
+def broker_refused(request: Request, error: BrokerError) -> JSONResponse:
+    """The broker's reason for the user instead of a server error."""
+    status = 502 if error.status == 502 else 400
+    return JSONResponse({"detail": str(error)}, status_code=status)
+
 
 app.include_router(stock_router)
 app.include_router(auth_router)

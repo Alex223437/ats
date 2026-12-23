@@ -1,3 +1,5 @@
+"""Email alerts. Without SMTP_USER and SMTP_PASS the platform runs and sends none."""
+
 import os
 import smtplib
 import ssl
@@ -7,7 +9,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-SMTP_USER = os.getenv("SMTP_USER", "ats.sidoryk@gmail.com")
+SMTP_USER = os.getenv("SMTP_USER")
 SMTP_PASS = os.getenv("SMTP_PASS")
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 # 465: TLS from the first byte; any other port (587): plain connection upgraded with
@@ -15,9 +17,6 @@ SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 465))
 SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
 SMTP_TIMEOUT_SECONDS = 30
-
-if not all([SMTP_USER, SMTP_PASS]):
-    raise ValueError("SMTP credentials are not properly configured")
 
 
 def smtp_connection() -> smtplib.SMTP:
@@ -42,6 +41,9 @@ def smtp_connection() -> smtplib.SMTP:
 
 def send_email_notification(to: str, subject: str, body: str):
     """Send an email notification."""
+    if not (SMTP_USER and SMTP_PASS):
+        print(f"Email alerts are not set up (SMTP_USER, SMTP_PASS), not sent: {subject}")
+        return
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = SMTP_FROM

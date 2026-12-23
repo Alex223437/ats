@@ -51,6 +51,9 @@ CI (`.github/workflows/image.yml`) ověřuje obě varianty.
    install -m 600 /opt/ats/deploy/.env.example /opt/ats/deploy/.env
    # vyplnit klíče; POSTGRES_PASSWORD a SECRET_KEY vygenerovat: openssl rand -hex 32
    ```
+   `SECRET_KEY` podepisuje přihlášení a šifruje klíče brokera uložené v databázi
+   (`server/services/encryption.py`). Bez něj je ze zálohy databáze nikdo nepřečte, proto ho
+   zálohovat zvlášť. Po jeho změně se všichni přihlásí znovu a znovu připojí brokera.
 3. API a frontend: `/opt/ats/deploy/deploy.sh`
 4. nginx a certifikát (jednorázově): nejdřív jen blok `listen 80` z `nginx/ats.olrosa.com.conf`
    do `/www/server/panel/vhost/nginx/ats.olrosa.com.conf`, `nginx -t && nginx -s reload`, potom
@@ -70,13 +73,16 @@ CI (`.github/workflows/image.yml`) ověřuje obě varianty.
 Migrace databáze (Alembic) se spouštějí automaticky při startu kontejneru API.
 
 Před sestavením `deploy.sh` kontroluje volné místo. Změna závislostí
-(`server/requirements.lock`, `server/Dockerfile`) znamená celý nový image vedle běžícího
-(~5 GB s TensorFlow): skript smaže zastaralou cache sestavení a vyžaduje `MIN_FREE_GB`
-(výchozí 6 GB). Změna jen v kódu přestaví poslední vrstvu a stačí 1 GB. Když místo
-nestačí, skončí dřív, než cokoli změní na běžící verzi. Základní image je ve
-`Dockerfile` připnutý digestem: plovoucí tag `python:3.11-slim` při každé aktualizaci na
-Docker Hubu nečekaně přestavěl celou vrstvu závislostí (~3 GB), což kontrola místa
-neviděla.
+(`server/requirements.lock` nebo začátek `server/Dockerfile` po jejich instalaci) znamená
+celý nový image vedle běžícího (~5 GB s TensorFlow): skript smaže zastaralou cache sestavení
+a vyžaduje `MIN_FREE_GB` (výchozí 6 GB). Změna kódu přestaví jen poslední vrstvy a stačí
+1 GB. Když místo nestačí, skončí dřív, než cokoli změní na běžící verzi.
+
+Jednotlivý nový balíček kvůli tomu nejde do `requirements.lock`, ale do
+`server/requirements-added.lock` s vlastní malou vrstvou; do hlavního souboru se přesune při
+nejbližší plánované aktualizaci závislostí. Základní image je ve `Dockerfile` připnutý
+digestem: plovoucí tag `python:3.11-slim` při každé aktualizaci na Docker Hubu nečekaně
+přestavěl celou vrstvu závislostí (~3 GB), což kontrola místa neviděla.
 
 Logy: `docker compose -f /opt/ats/deploy/docker-compose.yml logs -f server`.
 

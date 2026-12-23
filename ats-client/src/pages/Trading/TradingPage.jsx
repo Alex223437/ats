@@ -9,48 +9,45 @@ import EmptyState from '@/components/ui/EmptyState';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import StarIcon from '@/assets/svg/star1.svg?react';
 import useTradingApi from '@/hooks/useTradingApi';
+import { reasonOf } from '@/utils/errors';
 
 const TradingPage = () => {
-  const {
-    connected,
-    brokerError,
-    initialLoaded,
-    orders,
-    positions,
-    loadingOrders,
-    loadingPositions,
-    fetchOrders,
-    fetchPositions,
-  } = useTradingApi();
+  const { broker, orders, positions, refresh, cancelOrder, closePosition } = useTradingApi();
+
+  const reload = () => refresh().catch(() => toast.error('Could not reload your orders'));
 
   const handleOrderCancel = async (id) => {
     try {
-      await fetchOrders({ method: 'delete', url: `/orders/${id}` });
+      await cancelOrder(id);
       toast.success('Order canceled');
-      await fetchOrders({ method: 'get', url: '/orders' });
-    } catch {
-      toast.error('Could not cancel the order');
+    } catch (err) {
+      toast.error(reasonOf(err, 'Could not cancel the order'));
     }
+    reload();
   };
 
   const handlePositionClose = async (symbol) => {
     try {
-      await fetchPositions({ method: 'delete', url: `/trades/${symbol}` });
-      toast.success(`${symbol} position closed`);
-      await fetchPositions({ method: 'get', url: '/trades' });
-    } catch {
-      toast.error(`Could not close the ${symbol} position`);
+      await closePosition(symbol);
+      toast.success(`Order to close ${symbol} sent`);
+    } catch (err) {
+      toast.error(reasonOf(err, `Could not close the ${symbol} position`));
     }
+    reload();
   };
 
   const header = (
     <PageHeader
       title="Trading"
-      description="Place orders on your Alpaca paper account by hand, follow them and close what you hold."
+      description={
+        broker?.connected && !broker.paper
+          ? 'Place orders on your live Alpaca account by hand, follow them and close what you hold. They trade real money.'
+          : 'Place orders on your Alpaca paper account by hand, follow them and close what you hold.'
+      }
     />
   );
 
-  if (connected === null) {
+  if (!broker) {
     return (
       <div className="page">
         {header}
@@ -61,7 +58,7 @@ const TradingPage = () => {
     );
   }
 
-  if (connected === false) {
+  if (!broker.connected) {
     return (
       <div className="page">
         {header}
@@ -71,11 +68,11 @@ const TradingPage = () => {
             title="Connect your broker to trade"
             action={
               <Link to="/settings" className="btn btn--primary">
-                Connect Alpaca
+                {broker.error ? 'Open settings' : 'Connect Alpaca'}
               </Link>
             }
           >
-            {brokerError ||
+            {broker.error ||
               'Orders go to Alpaca. Add the keys of your Alpaca paper account in settings, it trades with virtual money.'}
           </EmptyState>
         </Card>
@@ -87,18 +84,10 @@ const TradingPage = () => {
     <div className="page">
       {header}
       <div className="split">
-        <TradeForm onOrderPlaced={() => fetchOrders({ method: 'get', url: '/orders' })} />
+        <TradeForm paper={broker.paper} onOrderPlaced={reload} />
         <div className="split__main">
-          <PositionsTable
-            positions={positions}
-            loading={!initialLoaded || loadingPositions}
-            onClose={handlePositionClose}
-          />
-          <OrdersTable
-            orders={orders}
-            loading={!initialLoaded || loadingOrders}
-            onCancel={handleOrderCancel}
-          />
+          <PositionsTable positions={positions} onClose={handlePositionClose} />
+          <OrdersTable orders={orders} onCancel={handleOrderCancel} />
         </div>
       </div>
     </div>

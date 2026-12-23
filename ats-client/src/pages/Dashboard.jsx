@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import AsideDashboard from '../components/AsideComponent/AsideDashboard';
 import DashboardOverview from '../components/DashboardOverview/DashboardOverview';
 import PageHeader from '@/components/ui/PageHeader';
@@ -11,10 +12,15 @@ const Dashboard = () => {
 
   useEffect(() => {
     const loadStocks = async () => {
-      const userStocks = (await fetchUserStocks()) || [];
-      setStocks(userStocks);
-      if (userStocks.length > 0) setSelectedStock(userStocks[0]);
-      setLoadingStocks(false);
+      try {
+        const userStocks = await fetchUserStocks();
+        setStocks(userStocks);
+        if (userStocks.length > 0) setSelectedStock(userStocks[0]);
+      } catch {
+        toast.error('Could not load your watchlist, open the page again');
+      } finally {
+        setLoadingStocks(false);
+      }
     };
     loadStocks();
   }, []);

@@ -43,6 +43,14 @@ export const number = (value, digits = 2) => {
   );
 };
 
+/** Shares, a fraction of one included: 3 / 0.5714 */
+export const shares = (value) => {
+  const n = toNumber(value);
+  if (n === null) return '—';
+  const digits = Math.abs(n) < 0.01 ? 6 : 4;
+  return withMinus(n.toLocaleString('en-US', { maximumFractionDigits: digits }));
+};
+
 /** A value already in percent: 2.74 -> 2.74% (signed: +2.74%) */
 export const percent = (value, { digits = 2, signed = false } = {}) => {
   const n = toNumber(value);

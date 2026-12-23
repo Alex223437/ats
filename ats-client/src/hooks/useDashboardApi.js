@@ -7,8 +7,6 @@ const useDashboardApi = (selectedStock, stocks) => {
   const [brokerInfo, setBrokerInfo] = useState(null);
   const [loadingBroker, setLoadingBroker] = useState(true);
 
-  const defaultBroker = 'alpaca';
-
   const {
     request: fetchStrategies,
     data: strategiesData,
@@ -34,10 +32,9 @@ const useDashboardApi = (selectedStock, stocks) => {
     const loadBroker = async () => {
       setLoadingBroker(true);
       try {
-        const res = await checkBroker(defaultBroker);
-        setBrokerInfo(res?.connected ? res : null);
+        setBrokerInfo(await checkBroker());
       } catch {
-        setBrokerInfo(null);
+        setBrokerInfo({ connected: false, error: 'Could not check the account, try again later.' });
       } finally {
         setLoadingBroker(false);
       }
@@ -51,7 +48,6 @@ const useDashboardApi = (selectedStock, stocks) => {
       fetchChart({
         method: 'get',
         url: `/api/data/${selectedStock}`,
-        params: { raw: true },
       });
     }
   }, [selectedStock]);
@@ -76,14 +72,14 @@ const useDashboardApi = (selectedStock, stocks) => {
               id: `${strategy.id}_${ticker}`,
               title: strategy.title,
               ticker,
-              last_signal: res?.action?.toUpperCase() || 'HOLD',
+              last_signal: res?.action,
             };
           } catch {
             return {
               id: `${strategy.id}_${ticker}`,
               title: strategy.title,
               ticker,
-              last_signal: 'HOLD',
+              last_signal: null,
             };
           }
         })

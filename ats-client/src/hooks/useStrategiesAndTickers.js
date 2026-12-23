@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
-import useApiRequest from './useApiRequest';
+import toast from 'react-hot-toast';
+import api from '@/services/apiService';
+import { fetchUserStocks } from '@/services/stockService';
 
+/** What the forms of the backtest and the analytics choose from. */
 const useStrategiesAndTickers = () => {
-  const { request: fetchStrategies } = useApiRequest(false);
-  const { request: fetchTickers } = useApiRequest(false);
-
   const [strategies, setStrategies] = useState([]);
   const [tickers, setTickers] = useState([]);
 
   useEffect(() => {
-    fetchStrategies({ method: 'GET', url: '/strategies' }).then(setStrategies);
-    fetchTickers({ method: 'GET', url: '/users/me/stocks' }).then(setTickers);
+    Promise.all([api.get('/strategies'), fetchUserStocks()])
+      .then(([answer, stocks]) => {
+        setStrategies(answer.data);
+        setTickers(stocks);
+      })
+      .catch(() => toast.error('Could not load your strategies and tickers'));
   }, []);
 
-  return {
-    strategies,
-    tickers,
-  };
+  return { strategies, tickers };
 };
 
 export default useStrategiesAndTickers;

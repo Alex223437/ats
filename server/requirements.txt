@@ -11,6 +11,7 @@ email-validator
 pydantic[email]
 requests
 python-jose
+cryptography  # encrypts the broker keys (services/encryption.py)
 python-multipart
 scikit-learn
 matplotlib

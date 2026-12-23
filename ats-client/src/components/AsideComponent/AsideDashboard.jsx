@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { addUserStock, removeUserStock } from '@/services/stockService';
+import { reasonOf } from '@/utils/errors';
 import { isTicker, suggestTickers, tickerName } from '@/utils/tickers';
 import Card from '@/components/ui/Card';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
@@ -25,8 +26,8 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
       if (!selectedStock) setSelectedStock(ticker);
       setNewStock('');
       toast.success(`${ticker} added to your watchlist`);
-    } catch {
-      toast.error(`Could not add ${ticker}`);
+    } catch (err) {
+      toast.error(reasonOf(err, `Could not add ${ticker}`));
     }
   };
 
@@ -36,7 +37,12 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
   };
 
   const handleRemove = async (ticker) => {
-    await removeUserStock(ticker);
+    try {
+      await removeUserStock(ticker);
+    } catch (err) {
+      toast.error(reasonOf(err, `Could not remove ${ticker}`));
+      return;
+    }
     setStocks((prev) => prev.filter((t) => t !== ticker));
     if (selectedStock === ticker) setSelectedStock(stocks.find((t) => t !== ticker) || '');
     toast.success(`${ticker} removed from your watchlist`);

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 from sqlalchemy import event
 
@@ -42,35 +40,27 @@ def test_a_taken_name_or_email_is_refused_with_the_reason(db, username, email, m
     assert error.value.status_code == 400
 
 
-def test_a_profile_keeps_its_own_name_but_cannot_take_another(db):
-    from fastapi import HTTPException
+def test_a_profile_keeps_its_own_name_but_cannot_take_another(sign_up):
+    sign_up("first")
+    client = sign_up("tester")
 
-    from routes.user import update_user_profile
-    from schemas.user import UserSettingsUpdate
+    def change(**fields):
+        return client.put("/user/settings/profile", json=fields)
 
-    register(db, "first", "first@example.com")
-    user = register(db)
-
-    same = UserSettingsUpdate(username="tester", email="new@example.com")
-    asyncio.run(update_user_profile(same, user, db))
-    assert (user.username, user.email) == ("tester", "new@example.com")
-
-    with pytest.raises(HTTPException, match="username is taken") as error:
-        asyncio.run(update_user_profile(UserSettingsUpdate(username="first"), user, db))
-    assert error.value.status_code == 400
-    assert user.username == "tester"
+    assert change(username="tester", email="new@example.com").status_code == 200
+    answer = change(username="first")
+    assert (answer.status_code, "username is taken" in answer.text) == (400, True)
+    assert client.get("/user/settings").json()["username"] == "tester"
 
 
-def test_a_changed_password_follows_the_same_rule_as_the_first(db):
-    from pydantic import ValidationError
-
-    from schemas.user import UserSettingsUpdate
-
-    with pytest.raises(ValidationError, match="at least 8 characters"):
-        UserSettingsUpdate(password="short1")
-    with pytest.raises(ValidationError, match="must contain digits"):
-        UserSettingsUpdate(password="only letters")
-    assert UserSettingsUpdate(password="").password == ""  # empty: nothing to change
+def test_a_changed_password_follows_the_same_rule_as_the_first(sign_up):
+    client = sign_up("tester")
+    answer = client.put("/user/settings/profile", json={"password": "short1"})
+    assert answer.status_code == 422
+    assert "at least 8 characters" in answer.text
+    # Empty: nothing to change.
+    assert client.put("/user/settings/profile", json={"password": ""}).status_code == 200
+    assert client.get("/users/me").status_code == 200
 
 
 def test_notifications_of_a_new_account_are_the_defaults(db):

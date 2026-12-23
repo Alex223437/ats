@@ -1,12 +1,17 @@
-from pydantic import BaseModel, EmailStr
 from datetime import datetime
-from typing import Optional
-from pydantic import field_validator
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr
+
+MAX_USERNAME_LENGTH = 40
+
 
 def check_password(password: str) -> str:
     """The rule for every password, the first one and a changed one."""
     if len(password) < 8:
         raise ValueError("Password must be at least 8 characters long")
+    if len(password.encode()) > 72:  # what bcrypt can take; letters with accents need two
+        raise ValueError("Password is too long, use at most 72 characters")
     if not any(c.isalpha() for c in password):
         raise ValueError("Password must contain letters")
     if not any(c.isdigit() for c in password):
@@ -14,62 +19,48 @@ def check_password(password: str) -> str:
     return password
 
 
+def check_username(username: str) -> str:
+    """People log in with either, so a username must not look like somebody's email."""
+    username = username.strip()
+    if not username:
+        raise ValueError("Choose a username")
+    if len(username) > MAX_USERNAME_LENGTH:
+        raise ValueError(f"Username can have at most {MAX_USERNAME_LENGTH} characters")
+    if "@" in username:
+        raise ValueError("Username cannot contain @")
+    return username
+
+
+Password = Annotated[str, AfterValidator(check_password)]
+Username = Annotated[str, AfterValidator(check_username)]
+
+
 class UserCreate(BaseModel):
-    username: str
+    username: Username
     email: EmailStr
-    password: str
-
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, v):
-        return check_password(v)
-
-
-class UserLogin(BaseModel):
-    email: EmailStr
-    password: str
+    password: Password
 
 
 class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     username: str
     email: EmailStr
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True  
-
 
 class UserSettingsUpdate(BaseModel):
-    username: Optional[str] = None
-    email: Optional[EmailStr] = None
-    password: Optional[str] = None
-
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, v):
-        # Empty: the password stays as it is.
-        return check_password(v) if v else v
+    username: Username | None = None
+    email: EmailStr | None = None
+    # Empty: the password stays as it is.
+    password: Annotated[str | None, AfterValidator(lambda p: check_password(p) if p else p)] = None
 
 
 class UserSettingsResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     username: str
     email: EmailStr
     created_at: datetime
-
-
-class UserBrokerSettingsUpdate(BaseModel):
-    broker: str
-    api_key: str
-    api_secret: str
-    base_url: str
-
-class BrokerConnectionInfo(BaseModel):
-    id: int
-    broker: str
-    is_connected: bool
-    created_at: datetime
-
-    class Config:
-        from_attributes = True

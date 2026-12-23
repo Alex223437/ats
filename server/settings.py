@@ -15,7 +15,6 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 90))
-PASSWORD_RESET_EXPIRE_MINUTES = int(os.getenv("PASSWORD_RESET_EXPIRE_MINUTES", 15))
 
 # Browser origins allowed to call the API from another origin (comma-separated).
 # Behind the production nginx the frontend and the API share one origin, so it is
@@ -37,7 +36,7 @@ COOKIE_PATH = os.getenv("COOKIE_PATH", "/").strip() or "/"
 
 
 def require_secret_key() -> str:
-    """Return the JWT signing key; refuse a missing, default or short key."""
+    """The key that signs the sessions and encrypts the broker keys; never a weak one."""
     if not SECRET_KEY:
         raise RuntimeError("SECRET_KEY is not set; refusing to sign tokens with a default key")
     if SECRET_KEY in WEAK_SECRET_KEYS or len(SECRET_KEY) < MIN_SECRET_KEY_LENGTH:

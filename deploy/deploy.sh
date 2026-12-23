@@ -34,11 +34,16 @@ git log -1 --format='    %h %s'
 
 # Disk space. Rebuilding the dependency layer puts a whole new image next to the
 # running one (the layer, its compressed copy and the unpacked image: ~5 GB with
-# TensorFlow), so it needs MIN_FREE_GB; a code-only change rebuilds just the last
-# layer. The running image carries the lock file and the Dockerfile it was built from.
-deps_hash() { cat server/requirements.lock server/Dockerfile | sha256sum | cut -d' ' -f1; }
+# TensorFlow), so it needs MIN_FREE_GB; any other change rebuilds just the small layers
+# after it. The running image carries the lock file and the Dockerfile it was built from.
+UP_TO_DEPENDENCIES='/^RUN pip install -r requirements.lock/q'
+deps_hash() {
+    { cat server/requirements.lock; sed "$UP_TO_DEPENDENCIES" server/Dockerfile; } \
+        | sha256sum | cut -d' ' -f1
+}
 image_deps_hash() {
-    { docker run --rm --entrypoint cat ats-server /app/requirements.lock /app/Dockerfile \
+    { docker run --rm --entrypoint sh ats-server -c \
+        "cat /app/requirements.lock; sed '$UP_TO_DEPENDENCIES' /app/Dockerfile" \
         2>/dev/null || true; } | sha256sum | cut -d' ' -f1
 }
 NEED_GB=1

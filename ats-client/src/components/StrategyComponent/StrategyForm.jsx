@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Plus, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { fetchUserStocks } from '../../services/stockService';
-import { fetchStrategyTickers } from '../../services/strategyService';
 import { fetchTradingPreferences } from '../../services/tradeService';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
@@ -81,10 +80,13 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
   const isEditable = !strategy?.is_enabled;
 
   useEffect(() => {
-    const init = async () => {
-      const userTickers = await fetchUserStocks();
-      setAvailableTickers(userTickers || []);
+    fetchUserStocks()
+      .then(setAvailableTickers)
+      .catch(() => toast.error('Could not load your watchlist'));
+  }, []);
 
+  useEffect(() => {
+    const init = async () => {
       if (strategy) {
         setTitle(strategy.title);
         setBuySignals((strategy.buy_signals || []).map((s) => ({ ...s })));
@@ -101,9 +103,7 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
         setTakeProfit(strategy.take_profit ?? null);
         setSlTpIsPercent(strategy.sl_tp_is_percent ?? true);
         setDefaultTimeframe(strategy.default_timeframe || '1H');
-
-        const strategyTickers = await fetchStrategyTickers(strategy.id);
-        setSelectedTickers(Array.isArray(strategyTickers) ? strategyTickers : []);
+        setSelectedTickers(strategy.tickers || []);
       } else {
         try {
           const preferences = await fetchTradingPreferences();

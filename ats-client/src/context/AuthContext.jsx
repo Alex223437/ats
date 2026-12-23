@@ -1,51 +1,59 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { useAuth } from '../hooks/useAuth';
-import api from '../services/apiService';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import api, { onSessionEnd } from '../services/apiService';
+
+const REFRESH_EVERY = 5 * 60 * 1000;
+const RETRY_EVERY = 10 * 1000;
 
 const AuthContext = createContext();
 
+/** Who is logged in. Only the server's word ends a session, never a request that failed. */
 export const AuthProvider = ({ children }) => {
-  const { getCurrentUser, logoutUser } = useAuth();
-  const [user, setUser] = useState(undefined); 
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  // 'loading' until the server answers for the first time, 'unreachable' when it does not.
+  const [status, setStatus] = useState('loading');
 
-  const loadUser = async () => {
-    setLoading(true);
-    const userData = await getCurrentUser();
-    setUser(userData); 
-    setLoading(false);
-  };
+  const loggedIn = useRef(false);
+  loggedIn.current = Boolean(user);
 
-  const logout = () => {
-    logoutUser();
-    setUser(null);
-  };
-
-  useEffect(() => {
-    loadUser();
-
-    const refreshInterval = setInterval(() => {
-      api.get('/refresh').catch(() => {
-        setUser(null);
-      });
-    }, 1000 * 60 * 5); 
-
-    const handleStorageChange = () => {
-      if (localStorage.getItem('token')) loadUser();
-      else setUser(null);
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      clearInterval(refreshInterval);
-      window.removeEventListener('storage', handleStorageChange);
-    };
+  const loadUser = useCallback(async () => {
+    try {
+      setUser((await api.get('/users/me')).data);
+      setStatus('ready');
+    } catch (error) {
+      setStatus(error.response?.status === 401 ? 'ready' : 'unreachable');
+    }
   }, []);
 
+  const logout = useCallback(async () => {
+    await api.post('/logout');
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    onSessionEnd(() => {
+      if (loggedIn.current) toast('Your session has ended, log in again', { id: 'session-end' });
+      setUser(null);
+    });
+    loadUser();
+  }, [loadUser]);
+
+  useEffect(() => {
+    if (status !== 'unreachable') return undefined;
+    const timer = setInterval(loadUser, RETRY_EVERY);
+    return () => clearInterval(timer);
+  }, [status, loadUser]);
+
+  // An open page keeps the session alive; an outage of the server is waited out.
+  const active = Boolean(user);
+  useEffect(() => {
+    if (!active) return undefined;
+    const timer = setInterval(() => api.get('/refresh').catch(() => {}), REFRESH_EVERY);
+    return () => clearInterval(timer);
+  }, [active]);
+
   return (
-    <AuthContext.Provider
-      value={{ user, setUser, logout, isAuthenticated: !!user, loading, loadUser }}
-    >
+    <AuthContext.Provider value={{ user, setUser, status, loadUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

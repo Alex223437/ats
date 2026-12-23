@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusDot from '@/components/ui/StatusDot';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import ConfirmModal from '@/components/ModalComponent/ConfirmModal';
 import CrossIcon from '@/assets/svg/cross.svg?react';
-import { disconnectBroker } from '@/services/userService';
+import useBrokerApi from '@/hooks/useBrokerApi';
+import { reasonOf } from '@/utils/errors';
 import { money, signedMoney, tone, label } from '@/utils/format';
 
 const TITLE = 'Broker account';
 
 const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
+  const { disconnectBroker } = useBrokerApi();
   const [disconnecting, setDisconnecting] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
@@ -20,8 +23,9 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
     try {
       await disconnectBroker();
       setBrokerInfo(null);
-    } catch {
-      console.error('Failed to disconnect broker');
+      toast.success('Alpaca disconnected');
+    } catch (err) {
+      toast.error(reasonOf(err, 'Alpaca is still connected, try again'));
     } finally {
       setDisconnecting(false);
       setShowModal(false);
@@ -36,7 +40,27 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
     );
   }
 
-  if (!broker || !broker.account_status) {
+  // The account is connected but Alpaca refuses it, for example after its keys were renewed.
+  if (broker && !broker.connected) {
+    return (
+      <Card title={TITLE}>
+        <EmptyState
+          doodle={CrossIcon}
+          title="Alpaca needs your attention"
+          compact
+          action={
+            <Link to="/settings" className="btn btn--secondary btn--sm">
+              Open settings
+            </Link>
+          }
+        >
+          {broker.error}
+        </EmptyState>
+      </Card>
+    );
+  }
+
+  if (!broker) {
     return (
       <Card title={TITLE}>
         <EmptyState
@@ -80,7 +104,11 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
         }
       >
         <StatusDot tone={active ? 'positive' : 'accent'}>
-          {active ? 'Connected to Alpaca' : `Alpaca: ${label(broker.account_status)}`}
+          {!active
+            ? `Alpaca: ${label(broker.account_status)}`
+            : broker.paper
+              ? 'Paper account, virtual money'
+              : 'Live account, real money'}
         </StatusDot>
         <p className="broker__label">Portfolio value</p>
         <p className="broker__value num">{money(broker.portfolio_value)}</p>

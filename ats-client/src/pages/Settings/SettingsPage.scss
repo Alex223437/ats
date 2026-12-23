@@ -56,6 +56,10 @@
   }
 }
 
+.secondary + .settings-steps {
+  margin-top: 16px;
+}
+
 .settings-steps {
   display: flex;
   flex-direction: column;
