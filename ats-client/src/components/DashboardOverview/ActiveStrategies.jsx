@@ -6,7 +6,8 @@ import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/Skeleton
 import FlowerIcon from '@/assets/svg/flower.svg?react';
 
 const TITLE = 'Running strategies';
-const HINT = 'Each running strategy with each of its tickers and the last signal it gave.';
+const HINT =
+  'Each running strategy with each of its tickers and the last signal it gave. A dash: no signal yet.';
 
 const ActiveStrategies = ({ strategies = [], loading }) => (
   <Card title={TITLE} hint={HINT}>

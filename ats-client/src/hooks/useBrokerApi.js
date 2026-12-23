@@ -1,40 +1,29 @@
-import useApiRequest from './useApiRequest';
+import { useCallback } from 'react';
+import api from '@/services/apiService';
 
+const ALPACA = '/user/brokers/alpaca';
+
+/** The connected Alpaca account. */
 export const useBrokerApi = () => {
-  const update = useApiRequest(false);
-  const check = useApiRequest(false);
-  const disconnect = useApiRequest(false);
+  /** Its state, or null when no account is connected. `connected` is false if its keys fail. */
+  const checkBroker = useCallback(async () => {
+    try {
+      return (await api.get(`${ALPACA}/check`)).data;
+    } catch (error) {
+      if (error.response?.status === 404) return null;
+      throw error;
+    }
+  }, []);
 
-  const updateBroker = async (params) => {
-    return await update.request({
-      method: 'POST',
-      url: '/user/brokers',
-      data: params,
-    });
-  };
+  /** Connects an account or replaces the keys of the connected one. */
+  const connectBroker = useCallback(
+    (keys) => api.post('/user/brokers', { broker: 'alpaca', ...keys }),
+    []
+  );
 
-  const checkBroker = async (broker = 'alpaca') => {
-    return await check.request({
-      method: 'GET',
-      url: `/user/brokers/${broker}/check`,
-    });
-  };
+  const disconnectBroker = useCallback(() => api.delete(ALPACA), []);
 
-  const disconnectBroker = async (broker = 'alpaca') => {
-    return await disconnect.request({
-      method: 'DELETE',
-      url: `/user/brokers/${broker}`,
-    });
-  };
-
-  return {
-    updateBroker,
-    checkBroker,
-    disconnectBroker,
-    updateState: update,
-    checkState: check,
-    disconnectState: disconnect,
-  };
+  return { checkBroker, connectBroker, disconnectBroker };
 };
 
 export default useBrokerApi;

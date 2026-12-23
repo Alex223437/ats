@@ -8,10 +8,11 @@ import { money, number } from '@/utils/format';
 
 const TITLE = 'Market overview';
 const HINT =
-  'The last closing price of every ticker in your watchlist, two common indicators, and what the running strategy that watches it said last.';
+  'The latest price of every ticker in your watchlist (up to half an hour old), two common indicators from daily bars, and what the running strategy that watches it said last.';
 
 const TickerOverview = ({ tickers = [], watched = 0, loading = false }) => {
   const rows = Array.isArray(tickers) ? tickers.filter((t) => t && typeof t === 'object') : [];
+  const priced = rows.some((t) => t.price !== null);
 
   if (loading) {
     return (
@@ -21,7 +22,7 @@ const TickerOverview = ({ tickers = [], watched = 0, loading = false }) => {
     );
   }
 
-  if (rows.length === 0) {
+  if (!priced) {
     return (
       <Card title={TITLE} hint={HINT}>
         {watched > 0 ? (

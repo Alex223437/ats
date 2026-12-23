@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { placeOrder } from '@/services/tradeService';
+import { reasonOf } from '@/utils/errors';
 import { isTicker, suggestTickers, tickerName } from '@/utils/tickers';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
@@ -30,7 +31,7 @@ const TIME_IN_FORCE = [
 ];
 
 /** The order ticket: what to trade, how much, at which price, and a sentence that says it back. */
-const TradeForm = ({ onOrderPlaced }) => {
+const TradeForm = ({ paper, onOrderPlaced }) => {
   const [side, setSide] = useState('buy');
   const [symbol, setSymbol] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -96,8 +97,8 @@ const TradeForm = ({ onOrderPlaced }) => {
       if (!(Number(qty) > 0)) return toast.error('Enter the number of shares');
       order.qty = Number(qty);
     }
-    if (needsLimit) order.limit_price = parseFloat(limitPrice);
-    if (needsStop) order.stop_price = parseFloat(stopPrice);
+    if (needsLimit) order.limit_price = parseFloat(limitPrice) || null;
+    if (needsStop) order.stop_price = parseFloat(stopPrice) || null;
     if (orderType === 'trailing_stop') {
       if (trailPrice) order.trail_price = parseFloat(trailPrice);
       if (trailPercent) order.trail_percent = parseFloat(trailPercent);
@@ -115,8 +116,8 @@ const TradeForm = ({ onOrderPlaced }) => {
       setQty('1');
       setNotional('');
       onOrderPlaced?.();
-    } catch {
-      toast.error('The order was not placed, check the fields and try again');
+    } catch (err) {
+      toast.error(reasonOf(err, 'The order was not placed, try again'));
     } finally {
       setLoading(false);
     }
@@ -178,8 +179,8 @@ const TradeForm = ({ onOrderPlaced }) => {
               <input
                 id="ticket-amount"
                 type="number"
-                min="1"
-                step="1"
+                min="0"
+                step="any"
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
               />
@@ -295,7 +296,11 @@ const TradeForm = ({ onOrderPlaced }) => {
       <button className="btn btn--primary btn--block" type="submit" disabled={loading}>
         {loading ? 'Sending…' : `${side === 'buy' ? 'Buy' : 'Sell'}${ticker ? ` ${ticker}` : ''}`}
       </button>
-      <p className="side-form__note">Paper account: orders use virtual money.</p>
+      <p className="side-form__note">
+        {paper
+          ? 'Paper account: orders use virtual money.'
+          : 'Live account: orders use real money.'}
+      </p>
     </Card>
   );
 };

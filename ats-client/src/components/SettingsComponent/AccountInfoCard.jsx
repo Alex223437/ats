@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import useSettingsApi from '@/hooks/useSettingsApi';
+import { useAuthContext } from '@/context/AuthContext';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import { reasonOf } from '@/utils/errors';
@@ -9,6 +10,7 @@ import { date } from '@/utils/format';
 const AccountInfoCard = () => {
   const { fetchUserSettings, updateUserProfile, userSettings, loadingUser, updatingUser } =
     useSettingsApi();
+  const { setUser } = useAuthContext();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,8 +30,11 @@ const AccountInfoCard = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     try {
-      await updateUserProfile({ username, email, password: password || undefined });
+      const saved = await updateUserProfile({ username, email, password: password || undefined });
+      setUsername(saved.username);
+      setEmail(saved.email);
       setPassword('');
+      setUser((user) => ({ ...user, ...saved })); // the name in the header
       toast.success('Account saved');
     } catch (err) {
       toast.error(reasonOf(err, 'The account was not saved, try again'));
@@ -62,7 +67,7 @@ const AccountInfoCard = () => {
         <Field
           label="New password"
           htmlFor="acc-password"
-          help="Leave it empty to keep your password."
+          help="Leave it empty to keep your password. A new one logs out your other devices."
         >
           <input
             id="acc-password"

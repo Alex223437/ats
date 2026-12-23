@@ -35,9 +35,15 @@ const toastStyle = {
 };
 
 const App = () => {
-  const { user, logout, loading } = useAuthContext();
+  const { user, status, loadUser, logout } = useAuthContext();
   const [longLoad, setLongLoad] = useState(false);
+  const loading = status === 'loading';
   const { pathname } = useLocation();
+
+  // A link at the bottom of one page opened the next one in the middle.
+  useEffect(() => {
+    window.scrollTo(0, 0); // its promise must not be returned as a clean-up
+  }, [pathname]);
 
   useEffect(() => {
     if (loading) {
@@ -56,6 +62,20 @@ const App = () => {
             developer.
           </p>
         )}
+      </div>
+    );
+  }
+
+  if (status === 'unreachable') {
+    return (
+      <div className="app-loading">
+        <p>The server does not answer.</p>
+        <p className="app-loading__note">
+          ATS tries again every ten seconds and opens as soon as the server is back.
+        </p>
+        <button type="button" className="btn btn--secondary" onClick={loadUser}>
+          Try now
+        </button>
       </div>
     );
   }

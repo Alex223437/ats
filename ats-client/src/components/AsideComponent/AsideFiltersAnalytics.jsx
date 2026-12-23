@@ -37,7 +37,7 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
       <Field label="Strategy" htmlFor="filter-strategy" className="filters__strategy">
         <select id="filter-strategy" value={values.strategyId} onChange={change('strategyId')}>
           <option value="">All strategies</option>
-          {(strategies || []).map((s) => (
+          {strategies.map((s) => (
             <option key={s.id} value={s.id}>
               {s.title}
             </option>
@@ -47,7 +47,7 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
       <Field label="Ticker" htmlFor="filter-ticker" className="filters__ticker">
         <select id="filter-ticker" value={values.ticker} onChange={change('ticker')}>
           <option value="">All tickers</option>
-          {(tickers?.stocks || []).map((t) => (
+          {tickers.map((t) => (
             <option key={t} value={t}>
               {t}
             </option>

@@ -16,13 +16,6 @@ const useSettingsApi = () => {
   } = useApiRequest(false);
 
   const {
-    request: fetchBroker,
-    data: brokerData,
-    loading: loadingBroker,
-    error: errorBroker,
-  } = useApiRequest(false);
-
-  const {
     request: fetchTradingPrefs,
     data: tradingPreferences,
     loading: loadingTradingPrefs,
@@ -32,10 +25,6 @@ const useSettingsApi = () => {
   const { request: updateNotifications, loading: updatingNotifications } = useApiRequest(false);
 
   const { request: updateUserProfile, loading: updatingUser } = useApiRequest(false);
-
-  const { request: updateBroker, loading: updatingBroker } = useApiRequest(false);
-
-  const { request: disconnectBroker, loading: disconnectingBroker } = useApiRequest(false);
 
   const { request: updateTradingPrefs, loading: updatingTradingPrefs } = useApiRequest(false);
 
@@ -55,17 +44,6 @@ const useSettingsApi = () => {
     loadingNotifications,
     errorNotifications,
     updatingNotifications,
-
-    fetchBroker: (broker = 'alpaca') =>
-      fetchBroker({ method: 'get', url: `/user/brokers/${broker}/check` }),
-    updateBroker: (data) => updateBroker({ method: 'post', url: '/user/brokers', data }),
-    disconnectBroker: (broker) =>
-      disconnectBroker({ method: 'delete', url: `/user/brokers/${broker}` }),
-    brokerData,
-    loadingBroker,
-    errorBroker,
-    updatingBroker,
-    disconnectingBroker,
 
     fetchTradingPreferences: () => fetchTradingPrefs({ method: 'get', url: '/settings/trading' }),
     updateTradingPreferences: (data) =>

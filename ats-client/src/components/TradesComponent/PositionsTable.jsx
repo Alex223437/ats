@@ -2,18 +2,15 @@ import { useState } from 'react';
 import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import ConfirmModal from '@/components/ModalComponent/ConfirmModal';
-import SkeletonBlock from '../LoadingComponents/SkeletonBlock/SkeletonBlock';
 import FlowerIcon from '@/assets/svg/flower.svg?react';
-import { money, number, ratioPercent, signedMoney, tone } from '@/utils/format';
+import { money, ratioPercent, shares, signedMoney, tone } from '@/utils/format';
 
-const PositionsTable = ({ positions, loading, onClose }) => {
+const PositionsTable = ({ positions, onClose }) => {
   const [closing, setClosing] = useState(null);
 
   return (
     <Card title="Positions" subtitle="What you hold now, valued at the last price">
-      {loading ? (
-        <SkeletonBlock rows={4} />
-      ) : positions && positions.length > 0 ? (
+      {positions.length > 0 ? (
         <div className="table-scroll">
           <table className="table">
             <thead>
@@ -32,12 +29,12 @@ const PositionsTable = ({ positions, loading, onClose }) => {
             </thead>
             <tbody>
               {positions.map((pos) => (
-                <tr key={`${pos.symbol}-${pos.qty}-${pos.avg_entry_price}`}>
+                <tr key={pos.symbol}>
                   <td className="ticker">{pos.symbol}</td>
-                  <td className="num">{number(pos.qty, 0)}</td>
+                  <td className="num">{shares(pos.qty)}</td>
                   <td className="num">{money(pos.avg_entry_price)}</td>
                   <td className="num">{money(pos.current_price)}</td>
-                  <td className="num">{money(Number(pos.qty) * Number(pos.current_price))}</td>
+                  <td className="num">{money(pos.market_value)}</td>
                   <td className={`num ${tone(pos.unrealized_pl)}`}>
                     {signedMoney(pos.unrealized_pl)}
                   </td>
@@ -48,7 +45,7 @@ const PositionsTable = ({ positions, loading, onClose }) => {
                     <button
                       type="button"
                       className="btn btn--ghost btn--sm"
-                      onClick={() => setClosing(pos.symbol)}
+                      onClick={() => setClosing(pos)}
                     >
                       Close
                     </button>
@@ -66,11 +63,15 @@ const PositionsTable = ({ positions, loading, onClose }) => {
 
       <ConfirmModal
         isOpen={Boolean(closing)}
-        title={`Close the ${closing} position?`}
-        message="All shares are sold at market. This cannot be undone."
-        confirmText="Sell all"
+        title={`Close the ${closing?.symbol} position?`}
+        message={
+          closing?.qty < 0
+            ? 'The borrowed shares are bought back at market. This cannot be undone.'
+            : 'All shares are sold at market. This cannot be undone.'
+        }
+        confirmText={closing?.qty < 0 ? 'Buy back all' : 'Sell all'}
         onConfirm={async () => {
-          const symbol = closing;
+          const { symbol } = closing;
           setClosing(null);
           await onClose(symbol);
         }}

@@ -2,9 +2,8 @@ import Card from '@/components/ui/Card';
 import EmptyState from '@/components/ui/EmptyState';
 import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
-import SkeletonBlock from '../LoadingComponents/SkeletonBlock/SkeletonBlock';
 import SunIcon from '@/assets/svg/sun.svg?react';
-import { dateTime, label, money, number } from '@/utils/format';
+import { dateTime, label, money, shares } from '@/utils/format';
 
 // Alpaca order states that can still be canceled.
 const OPEN = new Set([
@@ -25,11 +24,9 @@ const statusTone = (status) => {
   return 'neutral';
 };
 
-const OrdersTable = ({ orders, loading, onCancel }) => (
+const OrdersTable = ({ orders, onCancel }) => (
   <Card title="Orders" subtitle="Your latest orders at Alpaca, open ones can be canceled">
-    {loading ? (
-      <SkeletonBlock rows={4} />
-    ) : orders && orders.length > 0 ? (
+    {orders.length > 0 ? (
       <div className="table-scroll">
         <table className="table">
           <thead>
@@ -38,7 +35,7 @@ const OrdersTable = ({ orders, loading, onCancel }) => (
               <th>Ticker</th>
               <th>Side</th>
               <th>Type</th>
-              <th className="num">Shares</th>
+              <th className="num">Amount</th>
               <th className="num">Filled</th>
               <th className="num">Avg price</th>
               <th>Status</th>
@@ -49,16 +46,18 @@ const OrdersTable = ({ orders, loading, onCancel }) => (
           </thead>
           <tbody>
             {orders.map((order) => (
-              <tr key={order.id || `${order.symbol}-${order.submitted_at}`}>
+              <tr key={order.id}>
                 <td className="secondary tnum">{dateTime(order.submitted_at)}</td>
                 <td className="ticker">{order.symbol}</td>
                 <td>
                   <SignalMark action={order.side} />
                 </td>
-                <td className="secondary">{label(order.type || order.order_type)}</td>
-                <td className="num">{number(order.qty, 0)}</td>
-                <td className="num">{number(order.filled_qty, 0)}</td>
-                <td className="num">{money(order.avg_fill_price)}</td>
+                <td className="secondary">{label(order.type)}</td>
+                <td className="num">
+                  {order.qty === null ? money(order.notional) : shares(order.qty)}
+                </td>
+                <td className="num">{shares(order.filled_qty)}</td>
+                <td className="num">{money(order.filled_avg_price)}</td>
                 <td>
                   <StatusDot tone={statusTone(order.status)}>{label(order.status)}</StatusDot>
                 </td>

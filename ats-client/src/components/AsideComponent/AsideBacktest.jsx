@@ -31,8 +31,7 @@ const AsideBacktest = ({ onRun, running }) => {
   const [startDate, setStartDate] = useState(yearsAgo(1));
   const [endDate, setEndDate] = useState(iso(new Date()));
 
-  const { strategies, tickers } = useStrategiesAndTickers();
-  const stockList = tickers?.stocks || [];
+  const { strategies, tickers: stockList } = useStrategiesAndTickers();
 
   const toggleStrategy = (id) =>
     setStrategyIds((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));

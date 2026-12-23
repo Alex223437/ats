@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { fetchUserStocks } from '../../services/stockService';
-import { fetchStrategyTickers } from '../../services/strategyService';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import StatusDot from '@/components/ui/StatusDot';
@@ -35,7 +34,7 @@ const TensorFlowStrategyForm = ({
   const [title, setTitle] = useState(strategy?.title || '');
   const [availableTickers, setAvailableTickers] = useState([]);
   const [selectedTicker, setSelectedTicker] = useState(strategy?.training_ticker || '');
-  const [selectedTickers, setSelectedTickers] = useState([]);
+  const [selectedTickers, setSelectedTickers] = useState(strategy?.tickers || []);
   const [fromDate, setFromDate] = useState(strategy?.training_from_date || period.from);
   const [toDate, setToDate] = useState(strategy?.training_to_date || period.to);
   const [isTraining, setIsTraining] = useState(false);
@@ -48,15 +47,11 @@ const TensorFlowStrategyForm = ({
   const [automationMode, setAutomationMode] = useState(strategy?.automation_mode || 'NotifyOnly');
   const isEditable = !strategy?.is_enabled;
 
-  const id = strategy?.id;
   useEffect(() => {
-    fetchUserStocks().then((tickers) => setAvailableTickers(tickers || []));
-    if (id) {
-      fetchStrategyTickers(id).then((linked) =>
-        setSelectedTickers(Array.isArray(linked) ? linked : [])
-      );
-    }
-  }, [id]);
+    fetchUserStocks()
+      .then(setAvailableTickers)
+      .catch(() => toast.error('Could not load your watchlist'));
+  }, []);
 
   const sizeBy = useNotional ? 'dollars' : useBalancePercent ? 'percent' : 'shares';
   const setSizeBy = (value) => {

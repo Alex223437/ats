@@ -1,61 +1,57 @@
-import { useState, useEffect, useRef } from 'react';
-import useBrokerApi from './useBrokerApi';
-import useApiRequest from './useApiRequest';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import api from '@/services/apiService';
+import { reasonOf } from '@/utils/errors';
 
-const useTradingApi = (broker = 'alpaca') => {
-  const { checkBroker } = useBrokerApi();
+// A market order fills a moment after it was sent.
+const FILLED_AFTER = 2500;
 
-  const [connected, setConnected] = useState(null);
-  const [brokerError, setBrokerError] = useState('');
-  const [initialLoaded, setInitialLoaded] = useState(false);
+/** The connected account with its positions and latest orders. */
+const useTradingApi = () => {
+  // null until checked, then { connected, paper, error }.
+  const [broker, setBroker] = useState(null);
+  const [orders, setOrders] = useState(null);
+  const [positions, setPositions] = useState(null);
+  const timer = useRef(null);
 
-  const hasLoaded = useRef(false);
-
-  const { data: orders, loading: loadingOrders, request: fetchOrders } = useApiRequest();
-
-  const { data: positions, loading: loadingPositions, request: fetchPositions } = useApiRequest();
-
-  useEffect(() => {
-    if (hasLoaded.current) return;
-    hasLoaded.current = true;
-
-    const load = async () => {
-      try {
-        const res = await checkBroker(broker);
-        if (res.connected) {
-          setConnected(true);
-          await Promise.all([
-            fetchOrders({ method: 'get', url: '/orders' }),
-            fetchPositions({ method: 'get', url: '/trades' }),
-          ]);
-        } else {
-          setConnected(false);
-          setBrokerError(res.error ? `Alpaca did not answer: ${res.error}` : '');
-        }
-      } catch (err) {
-        // 404: no broker has been connected yet, which is not an error.
-        setConnected(false);
-        setBrokerError(
-          err?.response?.status === 404 ? '' : 'Could not reach the server, try again in a minute.'
-        );
-      } finally {
-        setInitialLoaded(true);
-      }
-    };
-
-    load();
+  const load = useCallback(async () => {
+    const [latest, held] = await Promise.all([api.get('/orders'), api.get('/trades')]);
+    setOrders(latest.data);
+    setPositions(held.data);
   }, []);
 
+  /** After an order: now, and once more when it had time to fill. */
+  const refresh = useCallback(async () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => load().catch(() => {}), FILLED_AFTER);
+    await load();
+  }, [load]);
+
+  useEffect(() => {
+    const start = async () => {
+      try {
+        const { data } = await api.get('/user/brokers/alpaca/check');
+        if (data.connected) await load();
+        setBroker(data);
+      } catch (error) {
+        // 404: no account has been connected yet, which is not an error.
+        const missing = error.response?.status === 404;
+        setBroker({
+          connected: false,
+          error: missing ? '' : reasonOf(error, 'Could not reach the server, try again later.'),
+        });
+      }
+    };
+    start();
+    return () => clearTimeout(timer.current);
+  }, [load]);
+
   return {
-    connected,
-    brokerError,
-    initialLoaded,
-    orders: orders || [],
-    positions: positions || [],
-    loadingOrders,
-    loadingPositions,
-    fetchOrders,
-    fetchPositions,
+    broker,
+    orders,
+    positions,
+    refresh,
+    cancelOrder: (id) => api.delete(`/orders/${id}`),
+    closePosition: (symbol) => api.delete(`/trades/${symbol}`),
   };
 };
 
