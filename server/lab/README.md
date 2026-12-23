@@ -36,7 +36,7 @@ Stav platformy po bakalářské práci je označen tagem `bp-baseline`.
 | `lab.neural` | síť CNN-LSTM nad oknem posledních barů (TensorFlow): standardizace jen z tréninku, early stopping na nejnovější části tréninku bez překryvu štítků, deterministický trénink, průměr přes semínka | hotovo |
 | `lab.registry` | zmrazení vybraných strategií pro forward test: přetrénování do data zmrazení, modely + manifest (data, parametry, příznaky, kód, verze knihoven, hashe souborů), načtení s kontrolou; CLI `python -m lab.freeze` | hotovo |
 | `lab.forward` | forward test: denní pozice zmrazených strategií po zavření trhu, záznamy s řetězcem hashů, dopočet vynechaných dnů; CLI `python -m lab.forward run / verify` | hotovo |
-| `lab.mirror` | zrcadlo jedné zmrazené strategie na paper účtu Alpaca: jen long, celé kusy, příkazy na otevírací aukci, párování plnění s open, záznamy s řetězcem hashů; CLI `python -m lab.mirror run / verify / check` | hotovo |
+| `lab.mirror` | zrcadlo jedné zmrazené strategie na paper účtu Alpaca: jen long, celé kusy, příkazy připravené na otevření, párování plnění s open, záznamy s řetězcem hashů; CLI `python -m lab.mirror run / verify / check` | hotovo |
 | `lab.evaluation` | vyhodnocení forward testu: zaznamenané pozice přes engine, srovnání s buy-and-hold a rozklad rozdílu mezi záznamy a paper účtem na jednotlivé vlivy; CLI `python -m lab.evaluation` | hotovo |
 | `lab.stats` | testy proti benchmarku s korekcí na výběr: bootstrap Sharpeho poměru, PSR, Deflated Sharpe ratio, Reality Check a SPA nad celým laděním, Holm; CLI `python -m lab.stats` | hotovo |
 
@@ -291,9 +291,16 @@ REQUIRE_TENSORFLOW=1 pytest
   cíl je `floor(slot × max(pozice, 0) / close)` celých kusů (cena z posledního baru
   záznamu forward testu). Instrument se obchoduje, když cíl přechází z nuly nebo na
   nulu, nebo když rozdíl přesáhne pásmo 2 % slotu.
-- Příkazy: market s `time_in_force=opg` (otevírací aukce), nejdřív prodeje. Klientské
-  ID `mirror-<den>-<symbol>`: opakovaný běh (druhý cron, pád uprostřed) existující
-  příkaz najde a nepošle ho podruhé. Odmítnutý příkaz se zapíše a ostatní jdou dál.
+- Příkazy: market s `time_in_force=day`, odeslané před otevřením, nejdřív prodeje.
+  Klientské ID `mirror-<den>-<symbol>`: opakovaný běh (druhý cron, pád uprostřed)
+  existující příkaz najde a nepošle ho podruhé. Odmítnutý příkaz se zapíše a ostatní
+  jdou dál.
+- Změna pravidla během testu: záznamy z 22. a 23. 12. 2026 mají příkazy na otevírací
+  aukci (`time_in_force=opg`). Skutečná aukce je vyplní, paper účet ale žádnou aukci
+  nemá: bere je jako market příkazy a zbytek krátce po otevření zruší. První den tak ze
+  20 příkazů 17 propadlo bez jediného kusu a 2 se vyplnily částečně, účet zůstal z 90 %
+  v hotovosti. Strategie, velikosti ani pásmo se neměnily; každý záznam nese svá pravidla
+  (`rules`) a vyhodnocení příkazy obou druhů počítá zvlášť.
 - Záznam `mirror/<rok>/<den>.json` (v repozitáři ats-forward vedle `journal/`): equity
   a hotovost k poslednímu zavření, držené kusy, cíle, odeslané příkazy, odkaz na záznam
   forward testu (SHA-256) a plnění příkazů předchozího záznamu: průměrná cena a počet
@@ -306,12 +313,12 @@ REQUIRE_TENSORFLOW=1 pytest
   forward testu se nezapisuje nic.
 - Účet musí patřit jen zrcadlu: první běh vyžaduje prázdný účet, jinak se odmítnou
   pozice mimo univerzum, krátké pozice a otevřené příkazy, které zrcadlo neposlalo.
-- Co paper účet měří: Alpaca v paper tradingu plní příkaz na otevření jako market
-  příkaz za kotaci při otevření (nákup za ask, prodej za bid), s náhodnými částečnými
-  plněními, bez dopadu na trh, poplatků a dividend. Zrcadlo tedy měří provedení
-  strategie přes brokera (jen long, celé kusy, hotovost, odmítnuté a částečné příkazy,
-  spread při otevření), ne cenu skutečných aukčních plnění; chybějící dividendy jsou
-  proti forward testu (data upravená o dividendy) systematický rozdíl.
+- Co paper účet měří: Alpaca v paper tradingu plní čekající příkazy v prvních minutách
+  po otevření za kotaci v daném okamžiku (nákup za ask, prodej za bid), po náhodných
+  částech, bez dopadu na trh, poplatků a dividend. Zrcadlo tedy měří provedení strategie
+  přes brokera (jen long, celé kusy, hotovost, odmítnuté příkazy, spread a zpoždění při
+  otevření), ne cenu skutečných aukčních plnění; chybějící dividendy jsou proti forward
+  testu (data upravená o dividendy) systematický rozdíl.
 - `check` ověří účet a záznamy bez obchodování. Testy: plán (jen long, celé kusy,
   pásmo, prodeje první), první den, opakovaný a spadlý běh, párování plnění včetně
   částečného, ruční obchod, vynechané dny, odmítnutí cizího stavu účtu, odmítnutý
@@ -350,18 +357,20 @@ python -m lab.evaluation --registry <zmrazení> --journal <journal> --mirror <mi
 
 - Plnění a hodnota účtu za den jsou až v dalším záznamu zrcadla, rozdíl je proto známý do
   obchodního dne před posledním záznamem. K němu: úplnost plnění, skluz vážený objemem
-  (nákup, prodej, proti modelovaným 5 bps), hotovost navíc proti plněním (`other_cash`),
-  neobchodované dny s důvodem, nesoulad držených kusů a splity.
+  (nákup, prodej, proti modelovaným 5 bps) celkem i podle druhu příkazu
+  (`fills_by_order`), změny pravidel zrcadla (`rule_changes`), hotovost navíc proti
+  plněním (`other_cash`), neobchodované dny s důvodem, nesoulad držených kusů a splity.
 - Zaznamenané ceny, které zdroj dat později opravil o víc než 1 bps, se vypíšou
   (`price_revisions`): signál vznikl z ceny, která už v datech není.
 - Známé omezení zrcadla: ráno v den splitu je cena v záznamu ještě před splitem, ale držené
   kusy už po něm. Zrcadlo proto jednu pozici na den zmenší (split 2:1 na polovinu) a další
-  den ji dokoupí. Pravidla se během testu nemění; vliv zůstává ve stupni `account_rules`.
+  den ji dokoupí. Kvůli tomu se pravidla nemění; vliv zůstává ve stupni `account_rules`.
 - Testy: účet obchoduje skutečný `lab.mirror` proti simulovanému brokerovi se známou
   hodnotou. Výnosy záznamů podle ručního výpočtu; bezchybný broker má všechny stupně
   provedení nulové; skluz, částečné plnění, dividendy (nepřipsané i připsané), split,
   vynechané dny a krátká pozice se objeví právě ve svém stupni; součet stupňů je vždy celý
-  rozdíl; nekonečný bar se nepočítá; změněný záznam a chybějící bar se odmítnou.
+  rozdíl; změna druhu příkazu se vypíše a její příkazy se počítají zvlášť; nekonečný bar
+  se nepočítá; změněný záznam a chybějící bar se odmítnou.
 
 ## Statistické testy (`lab.stats`, `python -m lab.stats`)
 

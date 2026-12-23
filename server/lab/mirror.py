@@ -12,18 +12,24 @@ Every trading day before the open, ``run``:
    in whole shares rounded down at the journal's last close; an instrument is traded
    when its target changes from or to zero, or when the difference exceeds ``BAND``
    of a slot;
-4. sends market-on-open orders (``time_in_force=opg``, sells first) with client order
-   ids ``mirror-<day>-<symbol>``, so a repeated run finds them instead of sending them
-   twice;
+4. sends market orders that wait for the open (``time_in_force=day``, sells first) with
+   client order ids ``mirror-<day>-<symbol>``, so a repeated run finds them instead of
+   sending them twice;
 5. writes one record ``<mirror>/<YYYY>/<day>.json``, never rewritten and chained by
    ``prev_sha256`` from ``registry.json`` (``verify``). A day that cannot be traded (no
-   journal record for this open, too late for the auction) is recorded as ``skipped``.
+   journal record for this open, too late for it) is recorded as ``skipped``.
 
-What a paper account measures: Alpaca fills a market-on-open order in paper trading like
-a market order at the opening quote (buys at the ask, sells at the bid), with random
-partial fills and no market impact, fees or dividends. The mirror thus measures how the
-strategy is carried out through a broker (long only, whole shares, cash, rejected and
-partial orders, the spread at the open), not the price of real auction fills.
+What a paper account measures: Alpaca fills the waiting orders in the first minutes after
+the open at the quote of that moment (buys at the ask, sells at the bid), in random parts
+and without market impact, fees or dividends. The mirror thus measures how the strategy is
+carried out through a broker (long only, whole shares, cash, rejected orders, the spread
+and the delay at the open), not the price of real auction fills.
+
+The records of 2026-12-22 and 2026-12-23 were sent as market-on-open orders (``opg``). A
+real opening auction fills those; the paper account holds no auction, it treats them as
+market orders and cancels whatever is not filled right after the open. On the first day 17
+of 20 orders expired with nothing bought and two were filled in part, so 90 % of the account
+stayed in cash. Every record says by which ``rules`` it traded.
 """
 
 from __future__ import annotations
@@ -50,8 +56,10 @@ PAPER_URL = "https://paper-api.alpaca.markets"
 DEFAULT_STRATEGY = "gboost"
 # Rebalancing band, a fraction of an instrument's slot.
 BAND = 0.02
-# Alpaca rejects OPG orders from 9:28 ET; the mirror stops a few minutes before the open.
+# The orders have to wait for the open; the mirror stops a few minutes before it.
 CUTOFF_BEFORE_OPEN = pd.Timedelta(minutes=5)
+# In force until the close: "opg", the opening auction, expires unfilled in paper trading.
+TIME_IN_FORCE = "day"
 CLIENT_PREFIX = "mirror"
 RETRY_STATUSES: frozenset[int] = frozenset({429, 500, 502, 503, 504})
 ORDER_FIELDS = (
@@ -73,7 +81,7 @@ RULES = {
     "long_only": True,
     "sizing": "floor(last_equity / instruments * max(position, 0) / journal close)",
     "band": BAND,
-    "order": "market, time_in_force=opg, sells first",
+    "order": f"market, time_in_force={TIME_IN_FORCE}, sells first",
 }
 
 
@@ -199,7 +207,7 @@ class AlpacaPaperBroker:
             "qty": str(qty),
             "side": side,
             "type": "market",
-            "time_in_force": "opg",
+            "time_in_force": TIME_IN_FORCE,
             "client_order_id": client_order_id,
         }
         try:
@@ -462,7 +470,7 @@ def run(
     elif signal["catch_up"]:
         reason = "the journal record was written after this open"
     elif now >= session.open - CUTOFF_BEFORE_OPEN:
-        reason = "too late for the opening auction"
+        reason = "too late for the open"
     else:
         reason = None
     previous = json.loads(paths[-1].read_text()) if paths else None

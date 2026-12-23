@@ -260,6 +260,44 @@ def test_paid_prices_and_partial_fills_have_their_own_rungs(tmp_path):
     assert_adds_up(result)
 
 
+def test_a_changed_rule_is_named_and_its_orders_are_counted_apart(tmp_path, monkeypatch):
+    # As it happened: the orders of the first day expire, then the mirror changes their type.
+    market = Market()
+    first, second = market.days[1:3]
+    account = PaperAccount(market)
+    account.partial = {(symbol, first): 0 for symbol in UNIVERSE}
+    now, run = mirror.RULES, mirror.run
+    auction = {**now, "order": "market, time_in_force=opg, sells first"}
+
+    def run_by_the_rules_of_the_day(*args, **kwargs):
+        rules = auction if kwargs["now"].date() == first else now
+        monkeypatch.setattr(mirror, "RULES", rules)
+        return run(*args, **kwargs)
+
+    monkeypatch.setattr(mirror, "run", run_by_the_rules_of_the_day)
+    result = World(tmp_path, market, account).play([LONG]).evaluate()
+
+    gap = result["gap"]
+    assert gap["rule_changes"] == [
+        {
+            "day": second.isoformat(),
+            "rule": "order",
+            "before": auction["order"],
+            "after": now["order"],
+        }
+    ]
+    before, after = (gap["fills_by_order"][rules["order"]] for rules in (auction, now))
+    assert (before["orders"], before["not_filled"], before["filled_share"]) == (4, 4, 0.0)
+    assert after["filled"] == after["orders"] == gap["fills"]["orders"] - 4
+    # The day in cash is an effect of the missing fills, and of nothing else.
+    assert abs(effects(result)["filled_quantities"]) > 1
+    assert effects(result)["fill_prices"] == pytest.approx(0, abs=1e-6)
+    assert_adds_up(result)
+    text = evaluation.summary(result)
+    assert f"from {second} order: {now['order']} (before: {auction['order']})" in text
+    assert f"{auction['order']}: 4 orders, 0 filled, 0 partial, 4 not filled\n" in text
+
+
 def test_short_signals_are_flat_in_the_account(tmp_path):
     market = Market()
     signal = {**dict.fromkeys(UNIVERSE, 0.0), "CCC": -1.0}

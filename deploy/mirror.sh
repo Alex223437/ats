@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Paper mirror of one frozen strategy, every trading day before the US open (cron on the
-# VPS, see README): the fills of the previous orders are reconciled, market-on-open orders
-# for today's open go to the mirror's own Alpaca paper account, and the record is
+# VPS, see README): the fills of the previous orders are reconciled, market orders for
+# today's open go to the mirror's own Alpaca paper account, and the record is
 # committed to the ats-forward repository next to the journal. A second cron run before
 # the open does nothing after a successful first one and finishes the work of a failed
 # one (orders already sent are found by their client ids, not sent twice).

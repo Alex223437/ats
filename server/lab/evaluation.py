@@ -260,6 +260,19 @@ def _fill_quality(fills: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
+def rule_changes(mirrored: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The days from which the mirror traded by another rule (``mirror.RULES``)."""
+    changes = []
+    for earlier, later in zip(mirrored, mirrored[1:], strict=False):
+        for name in sorted(set(earlier["rules"]) | set(later["rules"])):
+            before, after = earlier["rules"].get(name), later["rules"].get(name)
+            if before != after:
+                changes.append(
+                    {"day": later["day"], "rule": name, "before": before, "after": after}
+                )
+    return changes
+
+
 def gap(
     journal: Sequence[Mapping[str, Any]],
     mirrored: Sequence[Mapping[str, Any]],
@@ -370,6 +383,11 @@ def gap(
     known = moves["reported_value"].notna()
     difference = (moves["reported_value"] - moves["journal"])[known]
     done = [fill for day in span for fill in fills.get(day, [])]
+    # An order that waits for the auction and one that waits for the market are not one sample.
+    by_order: dict[str, list[Mapping[str, Any]]] = {}
+    for day in span:
+        if fills.get(day):
+            by_order.setdefault(records[day]["rules"]["order"], []).extend(fills[day])
     closing = mirrored[-1]
     return {
         "strategy": strategy,
@@ -387,6 +405,8 @@ def gap(
             else None
         ),
         "fills": _fill_quality(done),
+        "fills_by_order": {order: _fill_quality(part) for order, part in by_order.items()},
+        "rule_changes": rule_changes(mirrored),
         # Cash Alpaca has beyond the fills: dividends, interest or fees, if it books any.
         "other_cash": float(closing["account"]["cash"]) - cash,
         "days_not_traded": [
@@ -549,12 +569,21 @@ def summary(result: Mapping[str, Any]) -> str:
         *(f"  {e['rung']:<20}{e['effect_bps']:>+9.1f}  {e['change']}" for e in item["effects"]),
         f"  {'account':<20}{pct(item['account_return']):>9}  gap {item['gap_bps']:+.1f} bps",
     ]
-    fills = item["fills"]
-    if fills["slippage"]:
-        lines.append(
-            f"  {fills['orders']} orders: {fills['filled']} filled, {fills['partial']} partial, "
-            f"{fills['not_filled']} not filled; slippage {fills['slippage']['mean_bps']:+.1f} bps "
+    lines += [
+        f"  from {c['day']} {c['rule']}: {c['after']} (before: {c['before']})"
+        for c in item["rule_changes"]
+    ]
+    for order, fills in item["fills_by_order"].items():
+        slippage = fills["slippage"]
+        paid = (
+            f"; slippage {slippage['mean_bps']:+.1f} bps "
             f"(modelled {fills['modelled_slippage_bps']:.0f})"
+            if slippage
+            else ""
+        )
+        lines.append(
+            f"  {order}: {fills['orders']} orders, {fills['filled']} filled, "
+            f"{fills['partial']} partial, {fills['not_filled']} not filled{paid}"
         )
     if item["days_not_traded"]:
         lines.append(f"  not traded: {', '.join(d['day'] for d in item['days_not_traded'])}")
