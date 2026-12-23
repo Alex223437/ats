@@ -7,7 +7,6 @@ from database import engine
 from routes.advisor import advisor_router
 from routes.analytics import analytics_router
 from routes.auth import auth_router
-from routes.automation import automation_router
 from routes.backtest import backtest_router
 from routes.broker import broker_router
 from routes.preferences import preferences_router
@@ -52,7 +51,6 @@ app.include_router(user_stock_router)
 app.include_router(trades_router)
 app.include_router(user_router)
 app.include_router(strategy_router)
-app.include_router(automation_router)
 app.include_router(backtest_router)
 app.include_router(signals_router)
 app.include_router(analytics_router)
