@@ -1,16 +1,15 @@
 import { Play, Square, ScrollText } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import Card from '@/components/ui/Card';
 import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
 import RectangleIcon from '@/assets/svg/rectangle.svg?react';
-import { dateTime } from '@/utils/format';
-import { automationLabel, frequencyLabel, timeframeLabel } from './strategyText';
+import { dateTime, shares } from '@/utils/format';
+import { AUTOMATION_MODES, frequencyLabel, modeOf, timeframeLabel } from './strategyText';
 
 const STEPS = [
   'Say when to buy and when to sell with indicator rules, or train a neural network.',
   'Test it on past prices on the Backtest page.',
-  'Start it. ATS checks your tickers on schedule and records every signal. In fully automatic mode it also places the orders.',
+  'Start it. ATS checks your tickers on schedule and tells you about every signal, or trades for you if you let it.',
 ];
 
 /** What the selected strategy is doing, and the buttons to start, stop and read its log. */
@@ -35,21 +34,16 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
 
   const running = strategy.is_enabled;
   const tickers = strategy.tickers || [];
-  const signals = Object.entries(strategy.last_signals || {});
-
-  const start = () => {
-    if (tickers.length === 0) {
-      toast.error('Pick at least one ticker and save before starting');
-      return;
-    }
-    onStart(strategy.id);
-  };
+  const signals = Object.entries(strategy.last_signals);
+  const holds = Object.entries(strategy.holds);
 
   return (
     <Card title="Status">
       <StatusDot tone={running ? 'positive' : 'neutral'}>
         {running ? 'Running' : 'Stopped'}
       </StatusDot>
+
+      {strategy.last_error && <p className="strategy-error">{strategy.last_error}</p>}
 
       <dl className="facts">
         <div>
@@ -70,8 +64,20 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
         )}
         <div>
           <dt>Mode</dt>
-          <dd>{automationLabel(strategy.automation_mode)}</dd>
+          <dd>{AUTOMATION_MODES.find((m) => m.value === modeOf(strategy)).label}</dd>
         </div>
+        {holds.length > 0 && (
+          <div>
+            <dt>Holds</dt>
+            <dd>
+              {holds.map(([ticker, amount]) => (
+                <span key={ticker} className="holds">
+                  {shares(amount)} <span className="ticker">{ticker}</span>
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Last check</dt>
           <dd className="tnum">{dateTime(strategy.last_checked)}</dd>
@@ -89,6 +95,13 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
         </ul>
       )}
 
+      {!running && holds.length > 0 && (
+        <p className="field__help">
+          It still holds shares. Start it to let it sell them on its next signal, or close the
+          position on the Trading page.
+        </p>
+      )}
+
       <div className="details-actions">
         {running ? (
           <button
@@ -100,7 +113,11 @@ const StrategyDetails = ({ strategy, onStart, onStop, onViewLogs }) => {
             Stop strategy
           </button>
         ) : (
-          <button type="button" className="btn btn--primary btn--block" onClick={start}>
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            onClick={() => onStart(strategy.id)}
+          >
             <Play aria-hidden="true" />
             Start strategy
           </button>

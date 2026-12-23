@@ -1,6 +1,19 @@
-from sqlalchemy import Column, Integer, String, DateTime, func, ForeignKey, JSON, Boolean, Float, Date
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    func,
+)
 from sqlalchemy.orm import relationship
+
 from database import Base
+
 
 class Strategy(Base):
     __tablename__ = "strategies"
@@ -16,11 +29,12 @@ class Strategy(Base):
     signal_logic = Column(String, default="AND")
     confirmation_candles = Column(Integer, default=1)
 
-    order_type = Column(String, default="market")
+    # The size of an order: dollars (use_notional), percent of the cash, else shares.
     use_notional = Column(Boolean, default=False)
     trade_amount = Column(Float, default=1.0)
-
     use_balance_percent = Column(Boolean, default=False)
+    # Whether a sell signal may open a short position when nothing is held.
+    allow_short = Column(Boolean, nullable=False, default=False, server_default="false")
 
     stop_loss = Column(Float, nullable=True)
     take_profit = Column(Float, nullable=True)
@@ -32,6 +46,8 @@ class Strategy(Base):
 
     is_enabled = Column(Boolean, default=False)
     last_checked = Column(DateTime, nullable=True)
+    # Why the last check could not do its work, for the user; empty when it did.
+    last_error = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=func.now(), nullable=False)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
@@ -43,4 +59,10 @@ class Strategy(Base):
 
     user = relationship("User", back_populates="strategies")
     signals = relationship("SignalLog", back_populates="strategy", cascade="all, delete-orphan")
-    tickers = relationship("StrategyTicker", cascade="all, delete-orphan")
+    tickers = relationship(
+        "StrategyTicker",
+        back_populates="strategy",
+        cascade="all, delete-orphan",
+        order_by="StrategyTicker.id",
+    )
+    trades = relationship("TradeLog", back_populates="strategy", cascade="all, delete-orphan")

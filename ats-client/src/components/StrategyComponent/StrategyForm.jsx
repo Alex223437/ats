@@ -8,13 +8,16 @@ import Field from '@/components/ui/Field';
 import Hint from '@/components/ui/Hint';
 import Segmented from '@/components/ui/Segmented';
 import EditorActions from './EditorActions';
-import OrderSize from './OrderSize';
+import OrderSize, { isWholeShares, ShortSelling } from './OrderSize';
+import { reasonOf } from '@/utils/errors';
 import {
+  ALERTS,
   INDICATORS,
   OPERATORS,
   operatorWord,
   AUTOMATION_MODES,
   automationHelp,
+  modeOf,
   CHECK_FREQUENCIES,
   TIMEFRAMES,
 } from './strategyText';
@@ -63,12 +66,12 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
   const [buySignals, setBuySignals] = useState([]);
   const [sellSignals, setSellSignals] = useState([]);
   const [marketCheckFrequency, setMarketCheckFrequency] = useState('1 Hour');
-  const [automationMode, setAutomationMode] = useState('SemiAuto');
+  const [automationMode, setAutomationMode] = useState(ALERTS);
   const [availableTickers, setAvailableTickers] = useState([]);
   const [selectedTickers, setSelectedTickers] = useState([]);
   const [signalLogic, setSignalLogic] = useState('AND');
   const [confirmationCandles, setConfirmationCandles] = useState(1);
-  const [orderType, setOrderType] = useState('market');
+  const [allowShort, setAllowShort] = useState(false);
   const [tradeAmount, setTradeAmount] = useState(100);
   const [useNotional, setUseNotional] = useState(false);
   const [useBalancePercent, setUseBalancePercent] = useState(false);
@@ -92,10 +95,10 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
         setBuySignals((strategy.buy_signals || []).map((s) => ({ ...s })));
         setSellSignals((strategy.sell_signals || []).map((s) => ({ ...s })));
         setMarketCheckFrequency(strategy.market_check_frequency);
-        setAutomationMode(strategy.automation_mode);
+        setAutomationMode(modeOf(strategy));
         setSignalLogic(strategy.signal_logic || 'AND');
         setConfirmationCandles(strategy.confirmation_candles || 1);
-        setOrderType(strategy.order_type || 'market');
+        setAllowShort(strategy.allow_short);
         setTradeAmount(strategy.trade_amount || 100);
         setUseNotional(strategy.use_notional ?? false);
         setUseBalancePercent(strategy.use_balance_percent ?? false);
@@ -111,7 +114,8 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
           setBuySignals([{ indicator: 'RSI', operator: '<', value: 30 }]);
           setSellSignals([{ indicator: 'RSI', operator: '>', value: 70 }]);
           setMarketCheckFrequency('1 Hour');
-          setAutomationMode(preferences.auto_trading_enabled ? 'FullAuto' : 'NotifyOnly');
+          setAutomationMode(preferences.auto_trading_enabled ? 'FullAuto' : ALERTS);
+          setAllowShort(false);
           setSelectedTickers([]);
           setTradeAmount(preferences.default_trade_amount);
           setUseBalancePercent(preferences.use_percentage);
@@ -155,7 +159,7 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
     );
 
   const sizeBy = useNotional ? 'dollars' : useBalancePercent ? 'percent' : 'shares';
-  const riskAllowed = sizeBy === 'shares';
+  const wholeShares = isWholeShares(sizeBy, tradeAmount);
   const setSizeBy = (value) => {
     setUseNotional(value === 'dollars');
     setUseBalancePercent(value === 'percent');
@@ -171,6 +175,7 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
     if (buySignals.length === 0 && sellSignals.length === 0) {
       return toast.error('Add at least one rule for buying or selling');
     }
+    if (!(tradeAmount > 0)) return toast.error('Set the size of each purchase');
 
     setSaving(true);
     try {
@@ -182,20 +187,20 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
         automation_mode: automationMode,
         signal_logic: signalLogic,
         confirmation_candles: confirmationCandles,
-        order_type: orderType,
         trade_amount: tradeAmount,
         use_notional: useNotional,
         use_balance_percent: useBalancePercent,
-        stop_loss: riskAllowed ? stopLoss : null,
-        take_profit: riskAllowed ? takeProfit : null,
+        allow_short: wholeShares && allowShort,
+        stop_loss: wholeShares ? stopLoss : null,
+        take_profit: wholeShares ? takeProfit : null,
         sl_tp_is_percent: slTpIsPercent,
         default_timeframe: defaultTimeframe,
         strategy_type: 'custom',
       };
       await onSave(settings, selectedTickers);
       toast.success(`${title} saved`);
-    } catch {
-      toast.error('The strategy was not saved, try again');
+    } catch (err) {
+      toast.error(reasonOf(err, 'The strategy was not saved, try again'));
     } finally {
       setSaving(false);
     }
@@ -392,23 +397,6 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
 
       <FormSection step={5} title="Order size and risk">
         <div className="form-grid form-grid--3">
-          <Field
-            label="Order type"
-            htmlFor="strategy-order-type"
-            hint="Market fills at once at the best price. Limit fills only at your price or better. Stop and trailing stop wait for the price to move first."
-          >
-            <select
-              id="strategy-order-type"
-              value={orderType}
-              onChange={(e) => setOrderType(e.target.value)}
-              disabled={!isEditable}
-            >
-              <option value="market">Market</option>
-              <option value="limit">Limit</option>
-              <option value="stop">Stop</option>
-              <option value="trailing_stop">Trailing stop</option>
-            </select>
-          </Field>
           <OrderSize
             id="strategy-size"
             amount={tradeAmount}
@@ -429,8 +417,8 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
                 min="0"
                 step="any"
                 placeholder="Off"
-                disabled={!isEditable || !riskAllowed}
-                value={(riskAllowed && stopLoss) || ''}
+                disabled={!isEditable || !wholeShares}
+                value={(wholeShares && stopLoss) || ''}
                 onChange={(e) => setStopLoss(e.target.value === '' ? null : Number(e.target.value))}
               />
               <span className="input-unit__text">{slTpIsPercent ? '%' : 'USD'}</span>
@@ -448,8 +436,8 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
                 min="0"
                 step="any"
                 placeholder="Off"
-                disabled={!isEditable || !riskAllowed}
-                value={(riskAllowed && takeProfit) || ''}
+                disabled={!isEditable || !wholeShares}
+                value={(wholeShares && takeProfit) || ''}
                 onChange={(e) =>
                   setTakeProfit(e.target.value === '' ? null : Number(e.target.value))
                 }
@@ -463,7 +451,7 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
               label="Stop loss and take profit in"
               value={slTpIsPercent ? 'percent' : 'dollars'}
               onChange={(v) => setSlTpIsPercent(v === 'percent')}
-              disabled={!isEditable || !riskAllowed}
+              disabled={!isEditable || !wholeShares}
               options={[
                 { value: 'percent', label: 'Percent' },
                 { value: 'dollars', label: 'Dollars' },
@@ -471,8 +459,12 @@ const StrategyForm = ({ strategy, onSave, onDelete, typeSwitch }) => {
             />
           </Field>
         </div>
-        {!riskAllowed && (
-          <p className="field__help">Stop loss and take profit work only with a size in shares.</p>
+        {wholeShares ? (
+          <ShortSelling checked={allowShort} onChange={setAllowShort} disabled={!isEditable} />
+        ) : (
+          <p className="field__help">
+            Stop loss, take profit and short selling need a size in whole shares.
+          </p>
         )}
       </FormSection>
 

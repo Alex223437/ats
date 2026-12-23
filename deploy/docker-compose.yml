@@ -40,6 +40,8 @@ services:
         condition: service_healthy
     volumes:
       - labcache:/app/.lab_cache
+      # Networks trained by the users; inside the container they went with every deployment.
+      - networks:/app/networks
       # The forward-test repository, read-only: the strategy advisor reads the newest
       # walk-forward report from walkforward/ (services/advisor_service.py).
       - ${FORWARD_DIR:-/opt/ats-forward}:/forward:ro
@@ -71,3 +73,4 @@ services:
 volumes:
   pgdata:
   labcache:
+  networks:

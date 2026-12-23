@@ -33,10 +33,10 @@ class BrokerError(RuntimeError):
 
 
 class BrokerUnavailable(BrokerError):
-    """No answer from Alpaca: whether an order got through is not known."""
+    """No answer from Alpaca now: whether an order got through is not known."""
 
-    def __init__(self) -> None:
-        super().__init__(502, "Alpaca did not answer, try again in a minute.")
+    def __init__(self, reason: str = "Alpaca did not answer, try again in a minute.") -> None:
+        super().__init__(502, reason)
 
 
 def account_url(address: str | None) -> str:

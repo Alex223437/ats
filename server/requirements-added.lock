@@ -2,7 +2,8 @@
 #
 # The layer with requirements.lock takes 3 GB and the server has no room for a second copy,
 # so a small addition goes here and into a thin layer of its own (see the Dockerfile).
-# The next planned update of the dependencies moves these into requirements.lock:
+# The next planned update of the dependencies moves these into requirements.lock and drops
+# what the platform no longer uses (alpaca-trade-api, matplotlib, imbalanced-learn):
 #   uv pip compile requirements.txt --python-version 3.11 --python-platform x86_64-manylinux_2_28 -o requirements.lock
 # Pinned with:
 #   echo cryptography | uv pip compile - -c requirements.lock --python-version 3.11 --python-platform x86_64-manylinux_2_28

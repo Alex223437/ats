@@ -469,3 +469,22 @@
   color: var(--text-3);
   text-wrap: pretty;
 }
+
+/* Why a running strategy could not do its work, under its name or its state. */
+.strategy-cell {
+  padding: 10px 0;
+
+  .strategy-error {
+    margin-top: 0;
+  }
+}
+
+.strategy-error {
+  max-width: 60ch;
+  margin-top: 4px;
+  font-size: var(--fs-label);
+  line-height: 20px;
+  color: var(--negative);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}

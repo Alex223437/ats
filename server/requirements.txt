@@ -14,10 +14,7 @@ python-jose
 cryptography  # encrypts the broker keys (services/encryption.py)
 python-multipart
 scikit-learn
-matplotlib
-alpaca-trade-api
 apscheduler
 tensorflow-cpu==2.19.0  # CPU-only build: the server has no GPU, and the image is ~1 GB smaller
 ta
-imbalanced-learn
 pyarrow

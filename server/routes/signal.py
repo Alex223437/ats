@@ -1,64 +1,36 @@
+import datetime as dt
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
+
 from database import get_db
 from models.signal_log import SignalLog
-from models.strategy import Strategy
-from datetime import datetime, timedelta
-from models.user import User
-from routes.auth import get_current_user
+from routes.auth import CurrentUser
+from services.orders import utcnow
 
+signals_router = APIRouter(prefix="/signals", tags=["Signals"])
 
-signals_router = APIRouter(
-    prefix="/signals",
-    tags=["Signals"]
-)
 
 @signals_router.get("/recent")
-def get_recent_signals(
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    since = datetime.utcnow() - timedelta(hours=24)
+def get_recent_signals(user: CurrentUser, db: Annotated[Session, Depends(get_db)]):
+    """The latest signals of the last three days, so a Monday still shows Friday."""
     signals = (
         db.query(SignalLog)
-        .join(Strategy)
         .filter(
             SignalLog.user_id == user.id,
-            SignalLog.created_at >= since
+            SignalLog.created_at >= utcnow() - dt.timedelta(days=3),
         )
-        .order_by(SignalLog.created_at.desc())
+        .options(joinedload(SignalLog.strategy))
+        .order_by(SignalLog.created_at.desc(), SignalLog.id.desc())
         .limit(20)
-        .all()
     )
     return [
         {
-            "ticker": s.ticker,
-            "action": s.action,
-            "strategy_title": s.strategy.title if s.strategy else "Unknown",
-            "created_at": s.created_at
+            "ticker": signal.ticker,
+            "action": signal.action,
+            "strategy_title": signal.strategy.title,
+            "created_at": signal.created_at,
         }
-        for s in signals
+        for signal in signals
     ]
-
-@signals_router.get("/last")
-def get_latest_signal(
-    strategy_id: int,
-    ticker: str,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    signal = (
-        db.query(SignalLog)
-        .filter(
-            SignalLog.user_id == user.id,
-            SignalLog.strategy_id == strategy_id,
-            func.lower(SignalLog.ticker) == ticker.lower()
-        )
-        .order_by(SignalLog.created_at.desc())
-        .first()
-    )
-
-    return {
-        "action": signal.action.upper() if signal else None
-    }

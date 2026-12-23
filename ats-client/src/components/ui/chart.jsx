@@ -1,5 +1,5 @@
 // Shared look of the charts: a muted grid, muted labels, one tooltip.
-import { percent } from '@/utils/format';
+import { percent, wholeMoney } from '@/utils/format';
 
 export const chartAxis = {
   axisLine: false,
@@ -31,6 +31,13 @@ export const percentAxis = (values, toPercent = 1) => {
   // Ticks are round numbers and can go a little beyond the data.
   const labels = [low * 1.25, high * 1.25].map((v) => percent(v, { digits }));
   return { tickFormatter, width: axisWidth(labels) };
+};
+
+/** A dollar axis with the same rules, whole dollars only. */
+export const moneyAxis = (values) => {
+  const range = [Math.min(0, ...values), Math.max(0, ...values)];
+  const labels = range.map((v) => wholeMoney(Math.round(v * 1.25)));
+  return { tickFormatter: wholeMoney, width: axisWidth(labels) };
 };
 
 /**

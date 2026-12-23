@@ -1,104 +1,161 @@
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional, Literal, Union, Annotated
-from datetime import datetime
-from pydantic import model_validator
+from __future__ import annotations
+
+import datetime as dt
+from typing import Annotated, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+from schemas.ticker import Ticker
 from services.rule_engine import INDICATORS
+
+Mode = Literal["Manual", "NotifyOnly", "SemiAuto", "FullAuto"]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
 
 class Signal(BaseModel):
     indicator: str
     value: float
-    operator: Optional[Literal["<", "<=", "==", ">=", ">"]] = ">"  # по умолчанию >
+    operator: Literal["<", "<=", "==", ">=", ">"] | None = ">"
 
-class CustomStrategyBase(BaseModel):
+
+class OrderSize(BaseModel):
+    """How much an order buys: dollars, percent of the cash, or else shares."""
+
+    trade_amount: float = Field(gt=0, le=10_000_000)
+    use_notional: bool = False
+    use_balance_percent: bool = False
+    # Whether a sell signal may open a short position when nothing is held.
+    allow_short: bool = False
+
+    @model_validator(mode="after")
+    def check_size(self):
+        if self.use_notional and self.use_balance_percent:
+            raise ValueError("The size is either in dollars or in percent of the balance.")
+        if self.use_balance_percent and self.trade_amount > 100:
+            raise ValueError("An order can use at most 100 % of the balance.")
+        if self.use_notional and self.trade_amount < 1:
+            raise ValueError("Alpaca takes orders from $1.")
+        if self.allow_short and not self.whole_shares:
+            raise ValueError("Only whole shares can be sold short, set the size in shares.")
+        return self
+
+    @property
+    def whole_shares(self) -> bool:
+        in_shares = not (self.use_notional or self.use_balance_percent)
+        return in_shares and float(self.trade_amount).is_integer()
+
+
+class CustomStrategyCreate(OrderSize):
+    """A strategy made of indicator rules."""
+
     strategy_type: Literal["custom"] = "custom"
-    title: str
-    buy_signals: List[Signal]
-    sell_signals: List[Signal]
-    market_check_frequency: str
-    automation_mode: Literal["Manual", "NotifyOnly", "SemiAuto", "FullAuto"]
+    title: Title
+    buy_signals: list[Signal]
+    sell_signals: list[Signal]
     signal_logic: Literal["AND", "OR"]
-    confirmation_candles: int
-    order_type: Literal["market", "limit", "trailing_stop", "bracket"]
-    use_notional: bool
-    trade_amount: float
-    use_balance_percent: bool
-    stop_loss: Optional[float]
-    take_profit: Optional[float]
-    sl_tp_is_percent: bool
+    confirmation_candles: int = Field(ge=1, le=50)
     default_timeframe: Literal["1Min", "5Min", "1H", "1D"]
+    market_check_frequency: Literal["1 Minute", "5 Minutes", "15 Minutes", "1 Hour", "1 Day"]
+    automation_mode: Mode
+    stop_loss: float | None = Field(None, ge=0)
+    take_profit: float | None = Field(None, ge=0)
+    sl_tp_is_percent: bool = True
 
-class TensorFlowStrategyBase(BaseModel):
-    strategy_type: Literal["ml_tf"] = "ml_tf"
-    title: str
-    training_ticker: str
-    training_from_date: str
-    training_to_date: str
-    trade_amount: float
-    use_balance_percent: bool
-    use_notional: bool
-    automation_mode: Literal["Manual", "NotifyOnly", "SemiAuto", "FullAuto"]
-
-StrategyBase = Annotated[
-    Union[CustomStrategyBase, TensorFlowStrategyBase],
-    Field(discriminator="strategy_type")
-]
-
-class TickerWithSignal(BaseModel):
-    ticker: str
-    last_signal: Optional[str] = None
-    last_price: Optional[float] = None
-    updated_at: Optional[datetime] = None
-
-class CustomStrategyCreate(CustomStrategyBase):
-    @model_validator(mode="after")
-    def validate_indicators(self):
+    @field_validator("buy_signals", "sell_signals")
+    @classmethod
+    def known_indicators(cls, rules):
         # The rule engine's indicators; saved strategies from before are read as they are.
-        unknown = {s.indicator for s in self.buy_signals + self.sell_signals} - set(INDICATORS)
+        unknown = {rule.indicator for rule in rules} - set(INDICATORS)
         if unknown:
-            raise ValueError(
-                f"Unknown indicator {', '.join(sorted(unknown))}; use one of {', '.join(INDICATORS)}."
-            )
-        return self
+            names, known = ", ".join(sorted(unknown)), ", ".join(INDICATORS)
+            raise ValueError(f"Unknown indicator {names}; use one of {known}.")
+        return rules
 
     @model_validator(mode="after")
-    def validate_combinations(self):
-        if self.use_notional and self.order_type != "market":
-            raise ValueError("Notional is only allowed with market orders.")
-
-        uses_qty = not self.use_notional and not self.use_balance_percent
-        has_sl_tp = (self.stop_loss is not None and self.stop_loss != 0) or (self.take_profit is not None and self.take_profit != 0)
-
-        if has_sl_tp and not uses_qty:
-            raise ValueError("Stop Loss / Take Profit requires a fixed quantity (disable notional and % balance).")
-
+    def check_exits(self):
+        if (self.stop_loss or self.take_profit) and not self.whole_shares:
+            raise ValueError("Stop loss and take profit need a size in whole shares.")
+        if self.stop_loss and self.sl_tp_is_percent and self.stop_loss >= 100:
+            raise ValueError("A stop loss of 100 % or more never sells.")
         return self
+
+
+class NetworkStrategyCreate(OrderSize):
+    """A strategy with a neural network of its own; it trades the ticker it learns."""
+
+    strategy_type: Literal["ml_tf"] = "ml_tf"
+    title: Title
+    training_ticker: Ticker
+    training_from_date: dt.date
+    training_to_date: dt.date
+    automation_mode: Mode
+
+    @model_validator(mode="after")
+    def check_period(self):
+        if self.training_from_date >= self.training_to_date:
+            raise ValueError("The training period has to start before it ends.")
+        return self
+
 
 StrategyCreate = Annotated[
-    Union[CustomStrategyCreate, TensorFlowStrategyBase],
-    Field(discriminator="strategy_type")
+    CustomStrategyCreate | NetworkStrategyCreate, Field(discriminator="strategy_type")
 ]
 
-class CustomStrategyResponse(CustomStrategyBase):
-    id: int
-    is_enabled: bool
-    tickers: List[str] = []
-    last_checked: Optional[datetime] = None
+
+class StrategyResponse(BaseModel):
+    """A saved strategy; fields that its kind does not use are left out or null."""
 
     model_config = ConfigDict(from_attributes=True)
 
-class TensorFlowStrategyResponse(TensorFlowStrategyBase):
     id: int
+    strategy_type: str
+    title: str
+    tickers: list[str]
     is_enabled: bool
-    tickers: List[str] = []
-    last_checked: Optional[datetime] = None
-    last_trained_at: Optional[datetime] = None
+    last_checked: dt.datetime | None
+    last_error: str | None
+    # By ticker: the last signal it gave, and the shares it holds (negative: sold short).
+    last_signals: dict[str, str] = {}
+    holds: dict[str, float] = {}
 
-    model_config = ConfigDict(from_attributes=True)
+    trade_amount: float
+    use_notional: bool
+    use_balance_percent: bool
+    allow_short: bool
+    automation_mode: str
 
-StrategyResponse = Annotated[
-    Union[CustomStrategyResponse, TensorFlowStrategyResponse],
-    Field(discriminator="strategy_type")
-]
+    buy_signals: list[Signal] | None = None
+    sell_signals: list[Signal] | None = None
+    signal_logic: str | None = None
+    confirmation_candles: int | None = None
+    default_timeframe: str | None = None
+    market_check_frequency: str | None = None
+    stop_loss: float | None = None
+    take_profit: float | None = None
+    sl_tp_is_percent: bool | None = None
+
+    training_ticker: str | None = None
+    training_from_date: dt.date | None = None
+    training_to_date: dt.date | None = None
+    last_trained_at: dt.datetime | None = None
+
+    @field_validator("buy_signals", "sell_signals", mode="before")
+    @classmethod
+    def rules(cls, rules):
+        return rules or None  # a network has none; the database keeps an empty object
+
+    @field_validator("tickers", mode="before")
+    @classmethod
+    def names(cls, links):
+        return [link if isinstance(link, str) else link.user_stock.ticker for link in links]
+
 
 class StrategyTickerLink(BaseModel):
-    tickers: List[str]
+    tickers: list[Ticker]

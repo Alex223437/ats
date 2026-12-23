@@ -1,195 +1,146 @@
-from sqlalchemy.orm import Session
-from models.trade_log import TradeLog
-from models.strategy import Strategy
-from models.user import User
-from sqlalchemy import func, desc
-from datetime import datetime
-from typing import Optional
-import numpy as np
+"""What the strategies earned, in dollars, from the fills of their own orders.
 
-def get_overview_analytics(
+A result exists once a position is closed; what is still held does not count yet. Orders
+placed by hand belong to no strategy and are not here.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections import defaultdict
+from collections.abc import Iterable
+from typing import Any
+
+import pandas as pd
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
+
+from lab import metrics
+from models import TradeLog
+from services.orders import STOP_LOSS, TAKE_PROFIT
+
+TRADING_DAYS = 252
+# Fewer days say nothing about the ratio of a year.
+MIN_SHARPE_DAYS = 20
+MAX_ORDERS = 300
+
+
+def _midnight(day: dt.date) -> dt.datetime:
+    return dt.datetime.combine(day, dt.time())
+
+
+def analyse(
+    user_id: int,
     db: Session,
-    user: User,
-    strategy_id: Optional[int] = None,
-    ticker: Optional[str] = None,
-    start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None
-):
-    query = db.query(TradeLog).filter(TradeLog.user_id == user.id)
-
-    if strategy_id:
+    strategy_id: int | None = None,
+    ticker: str | None = None,
+    start: dt.date | None = None,
+    end: dt.date | None = None,
+) -> dict[str, Any]:
+    """Results and orders of the strategies of a user; ``end`` is a day that still counts."""
+    query = db.query(TradeLog).filter_by(user_id=user_id).options(joinedload(TradeLog.strategy))
+    if strategy_id is not None:
         query = query.filter(TradeLog.strategy_id == strategy_id)
     if ticker:
         query = query.filter(TradeLog.symbol == ticker)
-    if start_date:
-        query = query.filter(TradeLog.timestamp >= start_date)
-    if end_date:
-        query = query.filter(TradeLog.timestamp <= end_date)
+    # An order belongs to the day it was filled, until then to the day it was sent.
+    time = TradeLog.filled_at
+    if start is not None:
+        first = _midnight(start)
+        query = query.filter(or_(time >= first, time.is_(None) & (TradeLog.timestamp >= first)))
+    if end is not None:
+        after = _midnight(end + dt.timedelta(days=1))
+        query = query.filter(or_(time < after, time.is_(None) & (TradeLog.timestamp < after)))
+    orders = sorted(query.all(), key=lambda t: (t.filled_at or t.timestamp, t.id))
 
-    trades = query.all()
-
-    total_trades = len([t for t in trades if not t.is_order])
-    total_orders = len([t for t in trades if t.is_order])
-    success_trades = len([t for t in trades if t.pnl and t.pnl > 0])
-    win_rate = (success_trades / total_trades) * 100 if total_trades > 0 else 0
-    total_pnl = sum(t.pnl for t in trades if t.pnl)
-    average_pnl = total_pnl / total_trades if total_trades > 0 else 0
-
-    pnl_curve = []
-    pnl_series = []
-    cumulative = 0
-    for t in sorted(trades, key=lambda x: x.timestamp):
-        if t.pnl is not None:
-            cumulative += t.pnl
-            pnl_curve.append(cumulative)
-            pnl_series.append(t.pnl)
-
-    peak = max_drawdown = 0
-    for x in pnl_curve:
-        if x > peak:
-            peak = x
-        drawdown = peak - x
-        max_drawdown = max(max_drawdown, drawdown)
-
-    sharpe_ratio = 0.0
-    if len(pnl_series) >= 2:
-        mean_return = np.mean(pnl_series)
-        std_dev = np.std(pnl_series)
-        if std_dev != 0:
-            sharpe_ratio = mean_return / std_dev
-
+    closed = [order for order in orders if order.pnl is not None]
+    curve = _curve(closed)
     return {
-        "total_trades": total_trades,
-        "total_orders": total_orders,
-        "success_trades": success_trades,
-        "win_rate": round(win_rate, 2),
-        "total_pnl": round(total_pnl, 2),
-        "average_pnl": round(average_pnl, 2),
-        "max_drawdown": round(max_drawdown, 2),
-        "sharpe_ratio": round(sharpe_ratio, 2)
+        "summary": _summary(closed, curve, end),
+        "by_ticker": _totals((order.symbol, order.symbol, order.pnl) for order in closed),
+        "by_strategy": _totals(
+            (order.strategy_id, order.strategy.title, order.pnl) for order in closed
+        ),
+        "curve": [{"date": day.isoformat(), "pnl": total} for day, total in curve],
+        "orders": [_order(order) for order in reversed(orders) if not _is_noise(order)][
+            :MAX_ORDERS
+        ],
     }
 
-def get_strategies_pnl(
-    db: Session,
-    user: User,
-    strategy_id: int = None,
-    ticker: str = None,
-    start_date: datetime = None,
-    end_date: datetime = None
-):
-    query = (
-        db.query(
-            TradeLog.strategy_id,
-            Strategy.title,
-            func.sum(TradeLog.pnl).label("total_pnl")
-        )
-        .join(Strategy, Strategy.id == TradeLog.strategy_id)
-        .filter(
-            TradeLog.user_id == user.id,
-            TradeLog.is_order == False,
-            TradeLog.pnl.isnot(None)
-        )
-    )
 
-    if strategy_id:
-        query = query.filter(TradeLog.strategy_id == strategy_id)
-    if ticker:
-        query = query.filter(TradeLog.symbol == ticker)
-    if start_date:
-        query = query.filter(TradeLog.timestamp >= start_date)
-    if end_date:
-        query = query.filter(TradeLog.timestamp <= end_date)
+def _curve(closed: list[TradeLog]) -> list[tuple[dt.date, float]]:
+    """The running total after every day with a result."""
+    total, by_day = 0.0, {}
+    for order in closed:
+        total = round(total + order.pnl, 2)
+        by_day[order.filled_at.date()] = total
+    return list(by_day.items())
 
-    results = query.group_by(TradeLog.strategy_id, Strategy.title).all()
 
-    return [
-        {
-            "strategy_id": row.strategy_id,
-            "title": row.title,
-            "pnl": round(row.total_pnl, 2) if row.total_pnl else 0.0
+def _summary(
+    closed: list[TradeLog], curve: list[tuple[dt.date, float]], end: dt.date | None
+) -> dict[str, float | int | None]:
+    if not closed:
+        # Unknown, not zero.
+        return {
+            "trades": 0,
+            "total": None,
+            "win_rate": None,
+            "average": None,
+            "max_drawdown": None,
+            "sharpe": None,
         }
-        for row in results
-    ]
+    total = curve[-1][1]
+    peak = drawdown = 0.0
+    for _, value in curve:
+        peak = max(peak, value)
+        drawdown = max(drawdown, peak - value)
+    return {
+        "trades": len(closed),
+        "total": total,
+        "win_rate": round(100 * sum(order.pnl > 0 for order in closed) / len(closed), 1),
+        "average": round(total / len(closed), 2),
+        "max_drawdown": round(drawdown, 2),
+        "sharpe": _sharpe(curve, end or dt.datetime.now(dt.timezone.utc).date()),
+    }
 
-def get_top_tickers(
-    db: Session,
-    user: User,
-    limit: int = 5,
-    strategy_id: int = None,
-    ticker: str = None,
-    start_date: datetime = None,
-    end_date: datetime = None
-):
-    query = (
-        db.query(
-            TradeLog.symbol,
-            func.sum(TradeLog.pnl).label("total_pnl")
-        )
-        .filter(
-            TradeLog.user_id == user.id,
-            TradeLog.is_order == False,
-            TradeLog.pnl.isnot(None)
-        )
-    )
 
-    if strategy_id:
-        query = query.filter(TradeLog.strategy_id == strategy_id)
-    if ticker:
-        query = query.filter(TradeLog.symbol == ticker)
-    if start_date:
-        query = query.filter(TradeLog.timestamp >= start_date)
-    if end_date:
-        query = query.filter(TradeLog.timestamp <= end_date)
+def _sharpe(curve: list[tuple[dt.date, float]], end: dt.date) -> float | None:
+    """Of the daily results, days without one included; the size of the account cancels out."""
+    totals = pd.Series({pd.Timestamp(day): value for day, value in curve})
+    days = pd.bdate_range(totals.index[0], max(pd.Timestamp(end), totals.index[-1]))
+    daily = totals.reindex(days.union(totals.index)).ffill().diff().fillna(totals.iloc[0])
+    if len(daily) < MIN_SHARPE_DAYS or not daily.std():
+        return None
+    return round(float(metrics.sharpe_ratio(daily, TRADING_DAYS)), 2)
 
-    results = (
-        query.group_by(TradeLog.symbol)
-        .order_by(desc("total_pnl"))
-        .limit(limit)
-        .all()
-    )
 
-    return [
-        {
-            "symbol": row.symbol,
-            "pnl": round(row.total_pnl, 2) if row.total_pnl else 0.0
-        }
-        for row in results
-    ]
+def _totals(rows: Iterable[tuple[Any, str, float]]) -> list[dict[str, Any]]:
+    """The result per key, the best first."""
+    totals, names = defaultdict(float), {}
+    for key, name, pnl in rows:
+        totals[key] += pnl
+        names[key] = name
+    ranked = sorted(totals.items(), key=lambda item: -item[1])
+    return [{"key": key, "name": names[key], "pnl": round(pnl, 2)} for key, pnl in ranked]
 
-def get_equity_curve(
-    db: Session,
-    user: User,
-    strategy_id: Optional[int] = None,
-    ticker: Optional[str] = None,
-    start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None
-):
-    query = db.query(TradeLog).filter(
-        TradeLog.user_id == user.id,
-        TradeLog.is_order == False,
-        TradeLog.pnl.isnot(None)
-    )
 
-    if strategy_id:
-        query = query.filter(TradeLog.strategy_id == strategy_id)
-    if ticker:
-        query = query.filter(TradeLog.symbol == ticker)
-    if start_date:
-        query = query.filter(TradeLog.timestamp >= start_date)
-    if end_date:
-        query = query.filter(TradeLog.timestamp <= end_date)
+def _is_noise(order: TradeLog) -> bool:
+    """A stop loss or take profit that ended unused because the position was closed."""
+    ended = order.status in ("canceled", "expired", "replaced") and not order.filled_quantity
+    return ended and order.reason in (STOP_LOSS, TAKE_PROFIT)
 
-    trades = query.order_by(TradeLog.timestamp.asc()).all()
 
-    cumulative = 0
-    daily_pnls = {}
-
-    for t in trades:
-        date_key = t.timestamp.date()
-        cumulative += t.pnl
-        daily_pnls[date_key] = cumulative
-
-    return [
-        {"date": date, "pnl": pnl}
-        for date, pnl in sorted(daily_pnls.items())
-    ]
+def _order(order: TradeLog) -> dict[str, Any]:
+    return {
+        "id": order.id,
+        "time": order.filled_at or order.timestamp,
+        "symbol": order.symbol,
+        "action": order.action,
+        "reason": order.reason,
+        "quantity": order.filled_quantity or order.quantity,
+        "price": order.price,
+        "status": order.status,
+        "pnl": order.pnl,
+        "strategy": order.strategy.title,
+    }

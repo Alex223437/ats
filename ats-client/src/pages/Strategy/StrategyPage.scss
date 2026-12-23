@@ -28,6 +28,10 @@
 .facts {
   margin-top: 16px;
 
+  .holds + .holds::before {
+    content: ', ';
+  }
+
   div {
     display: flex;
     align-items: center;
