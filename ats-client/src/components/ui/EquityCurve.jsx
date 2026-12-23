@@ -28,7 +28,10 @@ const EquityCurve = ({ data, height = 320 }) => (
       <Tooltip
         cursor={{ stroke: 'rgba(237,237,237,0.2)', strokeWidth: 1 }}
         content={
-          <ChartTooltip format={(v) => percent(v, { signed: true })} label={(p) => date(p.date)} />
+          <ChartTooltip
+            format={(v) => percent(v, { signed: true })}
+            heading={(p) => date(p.date)}
+          />
         }
       />
       <Area

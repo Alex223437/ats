@@ -33,13 +33,16 @@ export const percentAxis = (values, toPercent = 1) => {
   return { tickFormatter, width: axisWidth(labels) };
 };
 
-/** Tooltip content: the point's label and its formatted value. */
-export const ChartTooltip = ({ active, payload, format = (v) => v, label }) => {
+/**
+ * Tooltip content: a heading made from the point and its formatted value. The library puts
+ * its own props over these, `label` among them, so none of ours may have that name.
+ */
+export const ChartTooltip = ({ active, payload, format = (v) => v, heading }) => {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
     <div className="chart-tooltip">
-      <p className="chart-tooltip__label">{label ? label(point) : ''}</p>
+      <p className="chart-tooltip__label">{heading(point)}</p>
       <p className="chart-tooltip__value num">{format(payload[0].value, point)}</p>
     </div>
   );
