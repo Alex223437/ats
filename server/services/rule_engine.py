@@ -1,8 +1,8 @@
 """Rule strategies of the platform: indicator values and buy and sell conditions.
 
 One implementation for the backtest (``services.backtest_engine``) and for the live
-signals of the automation (``StrategyService.apply_saved_strategy``), so a backtest
-tests the rules the automation trades. Before, the two paths disagreed:
+signals of the automation (``services.signals``), so a backtest tests the rules the
+automation trades. Before, the two paths disagreed:
 the live one always joined the rules with OR and the backtest with AND, whatever
 ``signal_logic`` said; the SMA rule ignored its value (live) or never held (backtest:
 an unknown column); "Bollinger Bands" compared the close (live) or the lower band
@@ -141,6 +141,12 @@ def apply_rules(
     return result
 
 
+def confirmed(signal: pd.Series, candles: int | None) -> pd.Series:
+    """True where the signal held on the last ``candles`` bars."""
+    n = max(1, int(candles or 1))
+    return signal.astype(float).rolling(n, min_periods=n).min().eq(1.0)
+
+
 def ready(result: pd.DataFrame, rules: Iterable[Mapping[str, Any]]) -> bool:
     """Whether every known indicator of the rules is defined on the last bar."""
     names = list(dict.fromkeys(r["indicator"] for r in rules if r.get("indicator") in INDICATORS))
@@ -160,6 +166,7 @@ __all__ = [
     "apply_rules",
     "apply_strategy",
     "combine",
+    "confirmed",
     "history",
     "holds",
     "indicator_values",

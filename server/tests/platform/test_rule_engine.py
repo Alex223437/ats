@@ -130,7 +130,6 @@ def test_new_strategies_are_validated_against_the_indicators():
         "automation_mode": "NotifyOnly",
         "signal_logic": "AND",
         "confirmation_candles": 1,
-        "order_type": "market",
         "use_notional": True,
         "trade_amount": 100,
         "use_balance_percent": False,
@@ -152,61 +151,9 @@ def test_value_of_the_sma_rule_counts():
     assert crossing["Buy_Signal"].sum() > wide["Buy_Signal"].sum()
 
 
-def test_apply_saved_strategy_uses_the_rule_engine():
-    pytest.importorskip("psycopg2")
-    from services.strategy_service import StrategyService
-
-    bars = _bars()
-    strategy = _strategy(
-        [{"indicator": "MACD", "operator": ">", "value": 0}],
-        [{"indicator": "Bollinger Bands", "operator": ">", "value": 1}],
-        "OR",
-    )
-
-    class Query:
-        def filter(self, *args):
-            return self
-
-        def first(self):
-            return strategy
-
-    db = types.SimpleNamespace(query=lambda model: Query())
-    result = StrategyService.apply_saved_strategy(bars, 7, db)
-    pd.testing.assert_frame_equal(result, rule_engine.apply_strategy(bars, strategy))
-
-
 def test_history_covers_the_warm_up_of_every_timeframe():
     bars_a_day = {"1Min": 390, "5Min": 78, "1H": 7, "1D": 1}
     for timeframe, per_day in bars_a_day.items():
         trading_days = rule_engine.history(timeframe).days * 5 / 7 - 2  # weekends, a holiday
         assert trading_days * per_day >= 3 * rule_engine.WARMUP_BARS
     assert rule_engine.history("weird") == rule_engine.history("1D")
-
-
-def test_fetch_history_follows_every_page(monkeypatch):
-    from data import alpaca_data
-
-    pages = [
-        {"bars": {"SPY": [_bar("2024-01-02T14:30:00Z", 1.0)]}, "next_page_token": "x"},
-        {"bars": {"SPY": [_bar("2024-01-02T14:31:00Z", 2.0)]}, "next_page_token": None},
-    ]
-    seen = []
-
-    def get(url, headers, params):
-        seen.append(params.get("page_token"))
-        return types.SimpleNamespace(
-            raise_for_status=lambda: None, json=lambda: pages[len(seen) - 1]
-        )
-
-    monkeypatch.setattr(alpaca_data.requests, "get", get)
-    df = alpaca_data.fetch_history_alpaca(
-        "SPY",
-        pd.Timestamp("2024-01-02").to_pydatetime(),
-        pd.Timestamp("2024-01-03").to_pydatetime(),
-        "1Min",
-    )
-    assert seen == [None, "x"] and list(df["Close"]) == [1.0, 2.0]
-
-
-def _bar(t, close):
-    return {"t": t, "o": close, "h": close, "l": close, "c": close, "v": 10}

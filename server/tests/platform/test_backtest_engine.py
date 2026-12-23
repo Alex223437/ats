@@ -64,13 +64,14 @@ def _strategy(id=1, buy=None, sell=None, **fields):
         "default_timeframe": "1D",
         "training_from_date": None,
         "training_to_date": None,
+        "allow_short": False,
     }
     return types.SimpleNamespace(**{**defaults, **fields})
 
 
 def _compare(strategies, source=None, **options):
     options = {"start": START, "end": END, "today": TODAY, **options}
-    return engine.compare(strategies, "SPY", user_id=1, source=source or Source(), **options)
+    return engine.compare(strategies, "SPY", source=source or Source(), **options)
 
 
 def _mask(text):
@@ -137,6 +138,15 @@ def test_a_failing_strategy_does_not_stop_the_others():
     assert "metrics" not in bad and "2" not in result["curve"][0]
 
 
+def test_a_strategy_that_sells_short_is_tested_as_it_trades():
+    careful, bold = _compare([_strategy(1), _strategy(2, allow_short=True)])["strategies"]
+    assert {t["side"] for t in careful["trades"]} == {"long"}
+    assert {t["side"] for t in bold["trades"]} == {"long", "short"}
+    assert bold["notes"] == ["It also sells short, as its settings allow."]
+    everybody = _compare([_strategy(1)], allow_short=True)["strategies"][0]
+    assert everybody["metrics"]["total_return"] == bold["metrics"]["total_return"]
+
+
 def test_exits_and_notes():
     percent = _compare([_strategy(stop_loss=2.0, take_profit=3.0)])["strategies"][0]
     assert {t["exit_reason"] for t in percent["trades"]} >= {"stop_loss", "take_profit"}
@@ -152,28 +162,29 @@ def test_exits_and_notes():
 def test_the_network_warns_about_its_training_period_and_missing_model():
     seen = []
 
-    def predictor(ticker, user_id, bars):
-        seen.append(bars)
+    def predictor(strategy_id, bars):
+        seen.append((strategy_id, bars))
         signal = np.where(np.arange(len(bars)) % 40 < 20, "BUY", "Sell")
         return pd.DataFrame({"signal": signal, "confidence": 0.9}, index=bars.index)
 
     network = _strategy(
         3,
         strategy_type="ml_tf",
+        training_ticker="SPY",
         training_from_date=dt.date(2024, 5, 1),
         training_to_date=dt.date(2024, 9, 1),
     )
     source = Source()
     row = _compare([network], source, predictor=predictor)["strategies"][0]
     assert row["metrics"]["trades"] > 5 and "too good to trust" in row["notes"][0]
-    assert "Close" in seen[0] and "raw" in {r.adjustment for r in source.requests}
+    assert seen[0][0] == 3 and "Close" in seen[0][1]
+    assert "split" in {r.adjustment for r in source.requests}
     later = _compare([network], start=dt.date(2024, 10, 1), predictor=predictor)
     assert later["strategies"][0]["notes"] == []
 
-    def missing(*args):
-        raise FileNotFoundError
-
-    assert "No network" in _compare([network], predictor=missing)["strategies"][0]["error"]
+    assert "not trained yet" in _compare([network])["strategies"][0]["error"]
+    network.training_ticker = "AAPL"
+    assert "knows only AAPL" in _compare([network])["strategies"][0]["error"]
 
 
 def test_the_running_day_is_left_out_and_bad_requests_are_refused():

@@ -37,6 +37,9 @@ docker-compose.override.yml
 # Experimental framework (lab) – local data cache
 server/.lab_cache/
 
+# Neural networks trained on the platform
+server/networks/
+
 # Production configuration lives only on the server
 deploy/.env
 !deploy/.env.example

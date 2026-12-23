@@ -1,296 +1,373 @@
-from database import SessionLocal
-from datetime import datetime, timedelta
-from models.strategy import Strategy
-from models.signal_log import SignalLog
-from models.trade_log import TradeLog
-from models.strategy_ticker import StrategyTicker
-from services.strategy_service import StrategyService
-from services.rule_engine import history, ready
-from data.automation_data import fetch_intraday_alpaca
-from data.alpaca_data import fetch_history_alpaca
-from services.alpaca_service import place_order, check_account, get_positions
-from services.email_service import send_signal_notification, send_order_filled_notification, send_error_notification
-from models.user_preferences import UserPreferences
+"""The automation: checks the running strategies and acts on their signals.
+
+A signal moves the position a strategy asks for one step, exactly as in the backtest
+(``target_positions``): a buy from out to long, a sell from long to out, and to short only
+where the strategy allows it. Orders follow from the step, so a strategy sells what it holds
+whatever unit its purchases are sized in, does not buy twice, and after a stop loss waits
+for a sell signal before it buys again.
+
+Only fully automatic strategies place orders. The others record a signal once, when it
+appears, and email it.
+
+One strategy never stops the others: what goes wrong is written to it (``last_error``) for
+its owner, and the next one is checked.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+import traceback
+from typing import Any
+
+import pandas as pd
 from sqlalchemy.orm import Session
-import hashlib
-import json
-from services.tf_strategy_service import run_tf_strategy_for_ticker
 
-def get_debug_hash(data: dict) -> str:
-    return hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
+from database import SessionLocal
+from lab.data import AlpacaError
+from models import SignalLog, Strategy, StrategyTicker, TradeLog, UserBroker
+from services.account_service import preferences_of
+from services.alpaca import AlpacaAccount, BrokerError, BrokerUnavailable, account_of
+from services.backtest_engine import ML_STOP_LOSS, ML_TAKE_PROFIT
+from services.email_service import send_error_notification, send_signal_notification
+from services.orders import (
+    SIGNAL,
+    STOP_LOSS,
+    TAKE_PROFIT,
+    Position,
+    follow_orders,
+    holding,
+    place,
+    release,
+    trades_of,
+    utcnow,
+    waiting,
+)
+from services.signals import NoSignals, Signal, network_signal, rule_signal
 
-def parse_check_frequency(freq: str) -> timedelta:
-    mapping = {
-        "1 Minute": timedelta(minutes=1),
-        "5 Minutes": timedelta(minutes=5),
-        "15 Minutes": timedelta(minutes=15),
-        "1 Hour": timedelta(hours=1),
-        "1 Day": timedelta(days=1),
+TRADES = "FullAuto"
+INTERVALS = {
+    "1 Minute": dt.timedelta(minutes=1),
+    "5 Minutes": dt.timedelta(minutes=5),
+    "15 Minutes": dt.timedelta(minutes=15),
+    "1 Hour": dt.timedelta(hours=1),
+    "1 Day": dt.timedelta(days=1),
+}
+# The scheduler ticks every minute, give or take: a tick a moment early still counts.
+TOLERANCE = dt.timedelta(seconds=10)
+MIN_ORDER = 1.0  # dollars, at Alpaca
+
+
+def _now() -> pd.Timestamp:
+    return pd.Timestamp.now(tz="UTC")
+
+
+def is_due(strategy: Strategy, now: dt.datetime) -> bool:
+    interval = INTERVALS.get(strategy.market_check_frequency, INTERVALS["1 Hour"])
+    return strategy.last_checked is None or now - strategy.last_checked >= interval - TOLERANCE
+
+
+def check_and_run_strategies() -> None:
+    """One tick of the scheduler: look after the orders, then check the strategies due."""
+    now = utcnow()
+    with SessionLocal() as db:
+        follow_orders(db)
+        running = db.query(Strategy).filter(Strategy.is_enabled.is_(True)).order_by(Strategy.id)
+        due = [strategy.id for strategy in running if is_due(strategy, now)]
+    for strategy_id in due:
+        try:
+            with SessionLocal() as db:
+                strategy = db.get(Strategy, strategy_id)
+                if strategy is not None and strategy.is_enabled:  # not stopped meanwhile
+                    check_strategy(strategy, now, db)
+        except Exception:  # the next strategy belongs to somebody else
+            print(f"Strategy {strategy_id} could not be checked:\n{traceback.format_exc()}")
+
+
+def check_strategy(strategy: Strategy, now: dt.datetime, db: Session) -> None:
+    """Check every ticker of a strategy and note what went wrong."""
+    errors, again = [], False
+    account = None
+    if strategy.automation_mode == TRADES:
+        try:
+            account = _account(strategy, db)
+        except BrokerError as error:
+            _finish(strategy, str(error), now, db)
+            return
+    for link in strategy.tickers:
+        ticker = link.user_stock.ticker
+        try:
+            check_ticker(strategy, link, ticker, account, db)
+        except (NoSignals, BrokerError) as error:
+            errors.append(f"{ticker}: {error}")
+            again = again or isinstance(error, BrokerUnavailable)
+        except AlpacaError as error:
+            print(f"Prices of {ticker}: {error}")
+            errors.append(f"{ticker}: the price service did not answer.")
+            again = True
+        except Exception:
+            print(f"Strategy {strategy.id}, {ticker}:\n{traceback.format_exc()}")
+            errors.append(f"{ticker}: the check failed, it is a mistake in ATS.")
+        db.rollback()  # what was decided is committed, a half of it is not
+    # What did not answer is asked again in a minute, not after the whole interval.
+    _finish(strategy, " ".join(errors) or None, None if again else now, db)
+
+
+def _account(strategy: Strategy, db: Session) -> AlpacaAccount:
+    broker = db.query(UserBroker).filter_by(user_id=strategy.user_id).first()
+    if broker is None:
+        raise BrokerError(404, "No broker is connected, connect Alpaca in settings.")
+    return account_of(broker)
+
+
+def _finish(strategy: Strategy, error: str | None, now: dt.datetime | None, db: Session) -> None:
+    is_new = error is not None and error != strategy.last_error
+    strategy.last_error = error
+    if now is not None:
+        strategy.last_checked = now
+    db.commit()
+    preferences = preferences_of(strategy.user_id, db)
+    if is_new and preferences.email_alerts_enabled and preferences.notify_on_error:
+        send_error_notification(strategy.user.email, strategy.title, error)
+
+
+# --- one ticker --------------------------------------------------------------------------
+
+
+def check_ticker(
+    strategy: Strategy,
+    link: StrategyTicker,
+    ticker: str,
+    account: AlpacaAccount | None,
+    db: Session,
+) -> None:
+    """Act on the signal of a ticker; without an account the signal is only recorded."""
+    if account and waiting(trades_of(strategy.id, ticker, db)):
+        return  # the last order has not been filled yet
+
+    network = strategy.strategy_type == "ml_tf"
+    signal, price = (network_signal if network else rule_signal)(strategy, ticker, _now())
+    if account is None:
+        if signal and _is_news(signal, _last(strategy, ticker, db)):
+            _record(strategy, ticker, signal, price, "Orders are off, nothing was sent.", db)
+            _tell(strategy, ticker, signal.action, price, None, db)
+        return
+
+    position, real = holding(link, ticker, price, account, db)
+    if position.quantity:
+        link.target = 1 if position.quantity > 0 else -1
+        db.commit()
+        reason = _network_exit(position, price) if network else None
+        if reason:
+            _exit(strategy, link, ticker, price, reason, account, db)
+            return
+    if signal is None:
+        return
+
+    last = _last(strategy, ticker, db)
+    floor = -1 if strategy.allow_short else 0
+    step = link.target + 1 if signal.action == "buy" else link.target - 1
+    target = min(max(step, floor), 1)
+    if target == link.target:
+        if _is_news(signal, last):
+            _record(strategy, ticker, signal, price, _why_nothing(signal, position), db)
+        return
+    if _was_answered(signal, last, db):
+        return  # this bar had its try, the next one gets another
+
+    if target == 0:
+        release(link, ticker, account, db)
+        position, _ = holding(link, ticker, price, account, db)
+        if not position.quantity:
+            link.target = 0
+            _record(strategy, ticker, signal, price, "Nothing is left of the position.", db)
+            return
+        order = _closing_order(ticker, position)
+    else:
+        order = _opening_order(strategy, ticker, price, target, real, account)
+    _act(strategy, link, ticker, signal, price, target, order, account, db)
+
+
+def _act(strategy, link, ticker, signal, price, target, order, account, db) -> None:
+    """Record the signal, send its order and move the target; a refusal takes both back."""
+    entry = _record(strategy, ticker, signal, price, None, db)
+    before, link.target = link.target, target
+    try:
+        place(link, order, price, account, db, entry)
+    except BrokerUnavailable:
+        entry.result = "Alpaca did not answer, the order is being looked for."
+        db.commit()
+        raise
+    except BrokerError as refusal:
+        text = str(refusal)
+        link.target, entry.result = before, text[:1].upper() + text[1:]
+        db.commit()
+        raise
+    entry.executed, entry.result = True, _sent(order)
+    db.commit()
+    _tell(strategy, ticker, signal.action, price, entry.result, db)
+
+
+def _exit(strategy, link, ticker, price, reason, account, db) -> None:
+    """The network's own stop loss or take profit; the target stays, as in the backtest."""
+    position, _ = holding(link, ticker, price, account, db)
+    order = _closing_order(ticker, position)
+    trade = place(link, order, price, account, db, reason=reason)
+    signal = Signal(trade.action, utcnow().isoformat(), utcnow().isoformat(), {"Reason": reason})
+    entry = _record(strategy, ticker, signal, price, f"{reason.capitalize()}. {_sent(order)}", db)
+    entry.executed, trade.signal_id = True, entry.id
+    db.commit()
+    _tell(strategy, ticker, trade.action, price, entry.result, db)
+
+
+def _network_exit(position: Position, price: float) -> str | None:
+    change = (price / position.average - 1) * (1 if position.quantity > 0 else -1)
+    if change >= ML_TAKE_PROFIT:
+        return TAKE_PROFIT
+    return STOP_LOSS if change <= -ML_STOP_LOSS else None
+
+
+# --- orders ------------------------------------------------------------------------------
+
+
+def _closing_order(ticker: str, position: Position) -> dict[str, Any]:
+    return {
+        "symbol": ticker,
+        "side": "sell" if position.quantity > 0 else "buy",
+        "type": "market",
+        "time_in_force": "day",
+        "qty": _number(abs(position.quantity)),
     }
-    return mapping.get(freq, timedelta(hours=1))
-
-def get_tp_sl_prices(price, action, strategy):
-    tp = None
-    sl = None
-
-    if strategy.take_profit:
-        tp_val = strategy.take_profit / 100 if strategy.sl_tp_is_percent else strategy.take_profit
-        if action == "buy":
-            tp = round(price * (1 + tp_val), 2) if strategy.sl_tp_is_percent else round(price + tp_val, 2)
-        else:  # sell
-            tp = round(price * (1 - tp_val), 2) if strategy.sl_tp_is_percent else round(price - tp_val, 2)
-
-    if strategy.stop_loss:
-        sl_val = strategy.stop_loss / 100 if strategy.sl_tp_is_percent else strategy.stop_loss
-        if action == "buy":
-            sl = round(price * (1 - sl_val), 2) if strategy.sl_tp_is_percent else round(price - sl_val, 2)
-        else:  # sell
-            sl = round(price * (1 + sl_val), 2) if strategy.sl_tp_is_percent else round(price + sl_val, 2)
-
-    return tp, sl
 
 
+def _opening_order(
+    strategy: Strategy,
+    ticker: str,
+    price: float,
+    direction: int,
+    real: float,
+    account: AlpacaAccount,
+) -> dict[str, Any]:
+    """An order for the size of the strategy, with its stop loss and take profit."""
+    if real * direction < 0:
+        raise BrokerError(409, "the account holds the opposite position, nothing was ordered.")
+    order: dict[str, Any] = {
+        "symbol": ticker,
+        "side": "buy" if direction > 0 else "sell",
+        "type": "market",
+        "time_in_force": "day",
+    }
+    if strategy.use_notional or strategy.use_balance_percent:
+        amount = strategy.trade_amount
+        if not strategy.use_notional:
+            amount = float(account.account()["cash"]) * strategy.trade_amount / 100
+        if amount < MIN_ORDER:
+            raise BrokerError(400, "there is not enough cash for an order.")
+        return {**order, "notional": f"{math.floor(amount * 100) / 100:.2f}"}
 
-def run_strategy_for_ticker(strategy: Strategy, ticker: str, user, db: Session):
-    print(f"Strategy '{strategy.title}' checking {ticker}...")
+    order["qty"] = _number(strategy.trade_amount)
+    stop, take = _exit_prices(strategy, price, direction)
+    if stop is None and take is None:
+        return order
+    order["order_class"] = "bracket" if stop and take else "oto"
+    # Both exits inherit it: with "day" the protection would end with the first day.
+    order["time_in_force"] = "gtc"
+    if take is not None:
+        order["take_profit"] = {"limit_price": take}
+    if stop is not None:
+        order["stop_loss"] = {"stop_price": stop}
+    return order
 
-    broker = next((b for b in user.brokers if b.is_connected), None)
-    if not broker:
-        print(f"No connected broker for user {user.id}")
-        return
+
+def _exit_prices(strategy: Strategy, price: float, direction: int) -> tuple[str | None, str | None]:
+    """The prices of the stop loss and the take profit."""
+
+    def at(distance: float | None, sign: int) -> str | None:
+        if not distance:
+            return None
+        move = price * distance / 100 if strategy.sl_tp_is_percent is not False else distance
+        level = price + sign * move
+        if level <= 0:
+            raise BrokerError(400, "the stop loss or take profit is further than the price itself.")
+        return f"{level:.{2 if level >= 1 else 4}f}"
+
+    return at(strategy.stop_loss, -direction), at(strategy.take_profit, direction)
 
 
-    # Enough bars of the strategy's timeframe for every indicator on the last bar.
-    end = datetime.utcnow()
-    df = fetch_intraday_alpaca(
-        symbol=ticker,
-        timeframe=strategy.default_timeframe,
-        start_date=end - history(strategy.default_timeframe),
-        end_date=end,
-    )
-    if df is None or df.empty:
-        print(f"No data for {ticker}")
-        return
+def _number(value: float) -> str:
+    return f"{value:.9f}".rstrip("0").rstrip(".")
 
-    result = StrategyService.apply_saved_strategy(df, strategy.id, db)
-    if result is None or result.empty:
-        print(f"Strategy returned empty for {ticker}")
-        return
-    if result.attrs.get("unknown_rules"):
-        print(f"'{strategy.title}': rules on unknown indicators never hold: {result.attrs['unknown_rules']}")
-    if not ready(result, list(strategy.buy_signals or []) + list(strategy.sell_signals or [])):
-        print(f"Not enough bars of {ticker} for the indicators of '{strategy.title}'")
-        return
 
-    recent = result.tail(strategy.confirmation_candles or 1)
-    buy_confirmed = all(row.get("Buy_Signal") for _, row in recent.iterrows())
-    sell_confirmed = all(row.get("Sell_Signal") for _, row in recent.iterrows())
-    action = "buy" if buy_confirmed else "sell" if sell_confirmed else None
+# --- the signal log ----------------------------------------------------------------------
 
-    if not action:
-        print(f"No confirmed signal for {ticker}")
-        return
 
-    price = float(recent.iloc[-1].get("Close", 0.0))
-    debug_data = recent.iloc[-1].to_dict()
-    signal_hash = get_debug_hash(debug_data)
-
-    last_signal = (
+def _last(strategy: Strategy, ticker: str, db: Session) -> SignalLog | None:
+    return (
         db.query(SignalLog)
-        .filter(SignalLog.strategy_id == strategy.id, SignalLog.ticker == ticker)
-        .order_by(SignalLog.created_at.desc())
+        .filter_by(strategy_id=strategy.id, ticker=ticker)
+        .order_by(SignalLog.created_at.desc(), SignalLog.id.desc())
         .first()
     )
-    if last_signal and get_debug_hash(last_signal.debug_data) == signal_hash:
-        print(f"Duplicate signal for {ticker} skipped.")
-        return
-    
-    positions = get_positions(broker)
-    existing_position = next((p for p in positions if p["symbol"] == ticker), None)
 
-    if existing_position:
-        position_qty = float(existing_position["qty"])
-        position_side = "buy" if position_qty > 0 else "sell"
 
-        if action == position_side or action is None:
-            print(f"HOLD: Already holding {position_side} on {ticker}, skipping same direction")
+def _bar(entry: SignalLog) -> str:
+    return (entry.debug_data or {}).get("Bar", "")
 
-            hold_signal = SignalLog(
-                user_id=user.id,
-                strategy_id=strategy.id,
-                ticker=ticker,
-                action="hold",
-                price=price,
-                debug_data=debug_data,
-                executed=True,
-                result="ignored: same direction"
-            )
-            db.add(hold_signal)
-            db.commit()
-            return
 
-    new_signal = SignalLog(
-        user_id=user.id,
+def _is_news(signal: Signal, last: SignalLog | None) -> bool:
+    """Whether the signal began after the last recorded one: it is told once, not every bar."""
+    return last is None or last.action != signal.action or _bar(last) < signal.since
+
+
+def _was_answered(signal: Signal, last: SignalLog | None, db: Session) -> bool:
+    """Whether this bar already led to an order or a refusal (one that got lost is retried)."""
+    if last is None or last.action != signal.action or _bar(last) != signal.bar:
+        return False
+    return db.query(TradeLog).filter_by(signal_id=last.id, status="lost").first() is None
+
+
+def _record(
+    strategy: Strategy, ticker: str, signal: Signal, price: float, result: str | None, db: Session
+) -> SignalLog:
+    entry = SignalLog(
+        user_id=strategy.user_id,
         strategy_id=strategy.id,
         ticker=ticker,
-        action=action,
+        action=signal.action,
         price=price,
-        debug_data=debug_data,
-        executed=False
+        debug_data={"Bar": signal.bar, **signal.values},
+        executed=False,
+        result=result,
     )
-    db.add(new_signal)
+    db.add(entry)
     db.commit()
+    return entry
 
-    prefs = db.query(UserPreferences).filter_by(user_id=user.id).first()
-    if prefs and prefs.email_alerts_enabled and prefs.notify_on_signal:
-        try:
-            send_signal_notification(user.email, ticker, action, price)
-        except Exception as e:
-            print(f"Failed to send signal notification: {e}")
 
-    qty = None
-    notional = None
-    if strategy.use_balance_percent:
-        account = check_account(broker)
-        cash = float(account["cash"])
-        amount = cash * (strategy.trade_amount / 100)
-    else:
-        amount = strategy.trade_amount
+def _why_nothing(signal: Signal, position: Position) -> str:
+    if signal.action == "sell":
+        return "Already sold short." if position.quantity < 0 else "There is nothing to sell."
+    if position.quantity > 0:
+        return f"Already holds {_shares(position.quantity)}."
+    return "Waits for a sell signal after its last exit."
 
-    qty = amount
-    notional = amount if strategy.use_notional else None
-    if strategy.use_notional:
-        qty = None
 
-    trade = TradeLog(
-        user_id=user.id,
-        strategy_id=strategy.id,
-        symbol=ticker,
-        action=action,
-        price=price,
-        quantity=notional or qty,
-        is_order=True,
-        status="pending"
-    )
-    db.add(trade)
-    db.commit()
+def _shares(quantity: float) -> str:
+    text = _number(round(abs(quantity), 4))
+    return f"{text} {'share' if text == '1' else 'shares'}"
 
-    print(f"📈 {action.upper()} signal for {ticker} at ${price:.2f} | Qty: {qty} | Notional: ${notional}")
 
-    if strategy.automation_mode == "FullAuto":
-        order_type = strategy.order_type
-        time_in_force = "day"
+def _sent(order: dict[str, Any]) -> str:
+    size = f"${order['notional']}" if "notional" in order else _shares(float(order["qty"]))
+    return f"Order sent: {order['side']} {size}."
 
-        if notional:
-            if order_type != "market":
-                print("Notional only valid with market orders")
-                trade.status = "rejected"
-                new_signal.result = "failed: notional invalid with non-market"
-                db.commit()
-                return
-            time_in_force = "day"
 
-        # 🛡 Защита: нельзя использовать SL/TP при notional или percent
-        if (strategy.take_profit or strategy.stop_loss) and (strategy.use_notional or strategy.use_balance_percent):
-            print("TP/SL поддерживаются только при использовании фиксированного qty")
-            trade.status = "rejected"
-            new_signal.result = "failed: TP/SL not allowed with notional or balance percent"
-            db.commit()
-            return
+def _tell(
+    strategy: Strategy, ticker: str, action: str, price: float, result: str | None, db: Session
+) -> None:
+    preferences = preferences_of(strategy.user_id, db)
+    if preferences.email_alerts_enabled and preferences.notify_on_signal:
+        send_signal_notification(strategy.user.email, ticker, action, price, strategy.title, result)
 
-        if action == "sell" and (strategy.use_notional or strategy.use_balance_percent):
-            print("Short with notional or balance % запрещен")
-            trade.status = "rejected"
-            new_signal.result = "failed: short not allowed with notional or percent"
-            db.commit()
-            return
 
-        if action == "sell" and qty is not None and not qty.is_integer():
-            positions = get_positions(broker)
-            current = next((p for p in positions if p["symbol"] == ticker), None)
-            has_long_position = current and float(current["qty"]) >= qty
-            if not has_long_position:
-                print(f"❌ Cannot short fractional shares for {ticker}: qty={qty}")
-                trade.status = "rejected"
-                new_signal.result = "failed: fractional short not allowed"
-                db.commit()
-                return
-
-        take_profit, stop_loss = get_tp_sl_prices(price, action, strategy)
-        order_class = "bracket" if take_profit or stop_loss else None
-
-        if order_class == "bracket" and qty is not None and not qty.is_integer():
-            print(f"Bracket-ордера не поддерживают fractional qty: {qty}")
-            trade.status = "rejected"
-            new_signal.result = "failed: fractional qty not allowed for bracket"
-            db.commit()
-            return
-
-        order_kwargs = {
-            "broker": broker,
-            "symbol": ticker,
-            "side": action,
-            "order_type": order_type,
-            "order_class": order_class,
-            "time_in_force": time_in_force,
-            "qty": qty,
-            "notional": notional,
-            "take_profit": take_profit,
-            "stop_loss": stop_loss
-        }
-
-        clean_order_kwargs = {k: v for k, v in order_kwargs.items() if v is not None}
-
-        try:
-            order = place_order(**clean_order_kwargs)
-
-            trade.status = "matched"
-            trade.is_order = False
-            trade.broker_order_id = getattr(order, "id", None)
-            new_signal.executed = True
-            new_signal.result = "matched"
-            db.commit()
-
-            print(f"Order placed: {action.upper()} {ticker}")
-
-            if prefs and prefs.email_alerts_enabled and prefs.notify_on_order_filled:
-                send_order_filled_notification(user.email, ticker, price, notional or qty)
-
-        except Exception as e:
-            error_msg = str(e)
-            trade.status = "rejected"
-            new_signal.result = f"failed: {error_msg}"
-            db.commit()
-
-            print(f"Order failed: {error_msg}")
-            if prefs and prefs.email_alerts_enabled and prefs.notify_on_error:
-                send_error_notification(user.email, error_msg)
-
-def check_and_run_strategies():
-    print("Running strategy engine...")
-    db = SessionLocal()
-    now = datetime.utcnow()
-
-    try:
-        strategies = db.query(Strategy).filter(Strategy.is_enabled == True).all()
-
-        for strategy in strategies:
-            interval = parse_check_frequency(strategy.market_check_frequency)
-            if strategy.last_checked and (now - strategy.last_checked) < interval:
-                print(f"Skipping '{strategy.title}' (too early)")
-                continue
-
-            user = strategy.user
-            for link in strategy.tickers:
-                ticker = link.user_stock.ticker
-
-                if strategy.strategy_type == "ml_tf":
-                    run_tf_strategy_for_ticker(strategy, ticker, user, db)
-                else:
-                    run_strategy_for_ticker(strategy, ticker, user, db)
-
-            strategy.last_checked = now
-            db.commit()
-
-    finally:
-        db.close()
+__all__ = ["SIGNAL", "check_and_run_strategies", "check_strategy", "is_due"]

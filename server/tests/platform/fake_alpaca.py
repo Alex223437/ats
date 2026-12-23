@@ -12,6 +12,8 @@ import json as jsonlib
 from typing import Any
 from urllib.parse import urlsplit
 
+import requests
+
 KEYS = ("PK-TEST", "secret")
 CLOSED = {"filled", "canceled", "expired", "rejected"}
 
@@ -35,16 +37,19 @@ class FakeAlpaca:
         self.orders: list[dict[str, Any]] = []
         self.fills: list[dict[str, Any]] = []
         self.requests: list[tuple[str, str]] = []
+        self.clock = lambda: dt.datetime.now(dt.timezone.utc)
         self.down = False
+        self.loses = ""  # "answer": an order gets through but its answer does not; "order"
         self.refusal: str | None = None  # why the next orders are refused
 
     # --- what happens at the exchange ---------------------------------------------------
 
     def trade(self, symbol: str, price: float, part: float = 1.0) -> None:
-        """Fill what waits for this symbol (a part of it) at a price."""
+        """Fill the market orders that wait for this symbol (a part of each) at a price."""
         self.prices[symbol] = price
         for order in self.orders:
-            if order["symbol"] == symbol and order["status"] not in CLOSED:
+            waits = order["type"] == "market" and order["status"] not in CLOSED
+            if order["symbol"] == symbol and waits:
                 total = float(order["qty"] or float(order["notional"]) / price)
                 self._fill(order, total * part - float(order["filled_qty"]), price, part >= 1)
 
@@ -73,7 +78,7 @@ class FakeAlpaca:
         order["filled_qty"] = str(round(float(order["filled_qty"]) + qty, 9))
         order["filled_avg_price"] = str(price)
         order["status"] = "filled" if whole else "partially_filled"
-        order["filled_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
+        order["filled_at"] = self.clock().isoformat()
         self.fills.insert(
             0,
             {
@@ -95,20 +100,22 @@ class FakeAlpaca:
         path = urlsplit(url).path.removeprefix("/v2")
         self.requests.append((method, url))
         if self.down:
-            import requests
-
             raise requests.ConnectionError("no route to host")
         if (headers["APCA-API-KEY-ID"], headers["APCA-API-SECRET-KEY"]) not in self.keys:
             return Response(401, {"code": 40110000, "message": "request is not authorized"})
         name = path.strip("/").split("/")
         if method == "POST":
-            return self._submit(json)
+            if self.loses != "order":
+                answer = self._submit(json)
+            if self.loses:
+                raise requests.ReadTimeout("timed out")
+            return answer
         if name[0] == "account":
             return Response(200, self._page(params) if len(name) > 1 else self._account())
         if name[0] == "orders:by_client_order_id":
             wanted = params["client_order_id"]
             found = [o for o in self.orders if o["client_order_id"] == wanted]
-            return Response(200, self._nested(found[0])) if found else self._missing("order")
+            return Response(200, {**found[0], "legs": None}) if found else self._missing("order")
         if name[0] == "positions":
             return self._positions(method, name[1:])
         if len(name) == 1:
@@ -211,7 +218,8 @@ class FakeAlpaca:
         placed = self._add(order)
         exit_side = "sell" if order["side"] == "buy" else "buy"
         for _, type_ in given:
-            leg = {"symbol": order["symbol"], "qty": order["qty"], "side": exit_side, "type": type_}
+            leg = {**order, "side": exit_side, "type": type_, "client_order_id": f"leg-{type_}"}
+            leg.update(order["take_profit"] if type_ == "limit" else order["stop_loss"])
             placed["leg_ids"].append(self._add(leg, is_leg=True)["id"])
         return Response(200, self._nested(placed))
 
@@ -223,13 +231,16 @@ class FakeAlpaca:
             "symbol": order["symbol"],
             "side": order["side"],
             "type": order["type"],
+            "order_class": "" if is_leg else order.get("order_class", ""),
             "time_in_force": order.get("time_in_force", "day"),
             "qty": order.get("qty"),
             "notional": order.get("notional"),
+            "limit_price": order.get("limit_price"),
+            "stop_price": order.get("stop_price"),
             "filled_qty": "0",
             "filled_avg_price": None,
             "status": "held" if is_leg else "accepted",
-            "submitted_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "submitted_at": self.clock().isoformat(),
             "filled_at": None,
             "is_leg": is_leg,
             "leg_ids": [],

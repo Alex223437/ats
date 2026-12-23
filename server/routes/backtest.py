@@ -31,7 +31,6 @@ def run_backtest_endpoint(
             request.ticker.strip().upper(),
             request.start_date,
             request.end_date,
-            user.id,
             allow_short=request.allow_short,
             slippage_bps=request.slippage_bps,
         )

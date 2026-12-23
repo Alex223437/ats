@@ -59,41 +59,45 @@ def send_email_notification(to: str, subject: str, body: str):
         print(f"Email error to {to}: {e}")
 
 
-def send_signal_notification(to_email: str, ticker: str, action: str, price: float):
-    subject = f"Trading Signal: {action.upper()} {ticker}"
+def send_signal_notification(
+    to_email: str,
+    ticker: str,
+    action: str,
+    price: float,
+    strategy: str,
+    result: str | None = None,
+):
+    subject = f"Trading signal: {action} {ticker}"
     body = f"""\
-A new trading signal has been generated:
+Your strategy {strategy} gave a signal:
 
-Ticker: {ticker}
-Action: {action.upper()}
-Price: ${price:.2f}
-
-You can review this signal in your trading dashboard.
+Signal: {action} {ticker}
+Price: ${price:,.2f}
+{result or "Orders are off for this strategy, nothing was sent."}
 """
     send_email_notification(to_email, subject, body)
 
 
-def send_order_filled_notification(to_email: str, ticker: str, price: float, quantity: int):
-    subject = f"Order Filled: {ticker}"
+def send_order_filled_notification(
+    to_email: str, ticker: str, action: str, price: float, quantity: float, strategy: str
+):
+    done = "Bought" if action == "buy" else "Sold"
+    subject = f"Order filled: {action} {ticker}"
     body = f"""\
-Your order has been filled successfully:
+{done} {quantity:g} {ticker} at ${price:,.2f}, ${quantity * price:,.2f} in total.
 
-Ticker: {ticker}
-Quantity: {quantity}
-Price: ${price:.2f}
-
-You can review it in your dashboard.
+Strategy: {strategy}
 """
     send_email_notification(to_email, subject, body)
 
 
-def send_error_notification(to_email: str, error_message: str):
-    subject = "❌ Error during trade execution"
+def send_error_notification(to_email: str, strategy: str, error_message: str):
+    subject = f"{strategy} needs your attention"
     body = f"""\
-An error occurred during trading:
+Your strategy {strategy} could not do its work:
 
 {error_message}
 
-Please check your strategies or broker status.
+It is still running and will try again. You will not get another email about the same problem.
 """
     send_email_notification(to_email, subject, body)

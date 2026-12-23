@@ -4,5 +4,6 @@
 .pytest_cache
 .ruff_cache
 .lab_cache
+networks
 tests
 *.csv

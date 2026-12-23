@@ -5,7 +5,7 @@ costs, so the results are comparable:
 
 * Signals: rule strategies through ``services.rule_engine`` on bars of their own
   timeframe, with ``confirmation_candles`` as in the automation; the network of the
-  bachelor thesis ("ml_tf") through its own predictor on hourly bars.
+  bachelor thesis ("ml_tf", ``services.network``) on hourly bars.
 * Execution: a signal of a bar's close is filled at the open of the next bar with
   slippage; stop-loss and take-profit act inside the bar; profits compound.
 * Prices are adjusted for splits and dividends (an unadjusted 4:1 split reads as a 75 %
@@ -16,9 +16,9 @@ costs, so the results are comparable:
 * Comparison: buy-and-hold of the ticker, executed by the same engine, and the bootstrap
   test of the Sharpe ratio difference with Holm over the request (``lab.stats``).
 
-A sell signal closes a long position; it opens a short one only with ``allow_short``
-(the broker refuses shorts for orders in dollars). When both sides signal, the buy wins,
-as in the automation.
+A sell signal closes a long position; it opens a short one only where the strategy allows
+it, or with ``allow_short`` for all of them. When both sides signal, the buy wins, as in the
+automation.
 """
 
 from __future__ import annotations
@@ -34,7 +34,8 @@ import pandas as pd
 from lab import metrics, stats
 from lab.data import AlpacaBarSource, BarRequest, BarSource
 from lab.engine import CostModel, ExecutionConfig, run_backtest
-from services.rule_engine import apply_strategy, history
+from services import network
+from services.rule_engine import apply_strategy, confirmed, history
 
 BENCHMARK = "buy_and_hold"
 MARKET_TZ = "America/New_York"
@@ -53,10 +54,10 @@ TIMEFRAMES: dict[str, tuple[str, str, int, int | None]] = {
     "1D": ("1Day", "sip", 252, None),
 }
 
-# The network's own exits and confidence threshold (ai_model.strategies).
+# The network's own exits and confidence threshold, also of the automation.
 ML_STOP_LOSS, ML_TAKE_PROFIT, ML_MIN_CONFIDENCE = 0.005, 0.01, 0.4
 
-Predictor = Callable[[str, int, pd.DataFrame], pd.DataFrame]
+Predictor = Callable[[int, pd.DataFrame], pd.DataFrame]
 
 
 class BacktestError(ValueError):
@@ -77,12 +78,6 @@ def target_positions(buy: pd.Series, sell: pd.Series, allow_short: bool) -> pd.S
             position = max(position - 1, floor)
         held[i] = position
     return pd.Series(held, index=buy.index)
-
-
-def confirmed(signal: pd.Series, candles: int | None) -> pd.Series:
-    """True where the signal held on the last ``candles`` bars (as the automation asks)."""
-    n = max(1, int(candles or 1))
-    return signal.astype(float).rolling(n, min_periods=n).min().eq(1.0)
 
 
 def daily_returns(equity: pd.Series, days: pd.Index, initial: float) -> pd.Series:
@@ -138,7 +133,12 @@ class _Run:
     def in_window(self, bars: pd.DataFrame) -> pd.DataFrame:
         return bars[bars.index.tz_convert(MARKET_TZ).date >= self.start]
 
-    def simulate(self, bars, target, timeframe, stop=None, take=None):
+    def shorts(self, strategy: Any, notes: list[str]) -> bool:
+        if strategy.allow_short and not self.allow_short:
+            notes.append("It also sells short, as its settings allow.")
+        return bool(self.allow_short or strategy.allow_short)
+
+    def simulate(self, bars, target, timeframe, stop=None, take=None, allow_short=False):
         window = self.in_window(bars)
         if window.empty:
             raise BacktestError("No prices for this ticker and period.")
@@ -146,7 +146,7 @@ class _Run:
             costs=self.costs,
             stop_loss=stop,
             take_profit=take,
-            allow_short=self.allow_short,
+            allow_short=allow_short,
             periods_per_year=TIMEFRAMES[timeframe][2],
         )
         return run_backtest(window, target.loc[window.index], config)
@@ -172,19 +172,17 @@ def _rule_backtest(run: _Run, strategy: Any, notes: list[str]):
     target = target_positions(
         confirmed(signals["Buy_Signal"], strategy.confirmation_candles),
         confirmed(signals["Sell_Signal"], strategy.confirmation_candles),
-        run.allow_short,
+        shorts := run.shorts(strategy, notes),
     )
     stop, take = _exits(strategy, notes)
-    return timeframe, run.simulate(bars, target, timeframe, stop, take)
+    return timeframe, run.simulate(bars, target, timeframe, stop, take, shorts)
 
 
-def _default_predictor(ticker: str, user_id: int, bars: pd.DataFrame) -> pd.DataFrame:
-    from ai_model.predictors.predict_signals_batch import predict_signals_batch  # TensorFlow
-
-    return predict_signals_batch(ticker=ticker, user_id=user_id, df=bars)
-
-
-def _network_backtest(run: _Run, strategy: Any, user_id: int, predictor: Predictor, notes):
+def _network_backtest(run: _Run, strategy: Any, predictor: Predictor, notes):
+    if strategy.training_ticker != run.ticker:
+        raise BacktestError(
+            f"This network knows only {strategy.training_ticker}, the ticker it was trained on."
+        )
     _check_period("1H", run.start, run.end)
     trained = strategy.training_from_date, strategy.training_to_date
     if all(trained) and trained[0] <= run.end and trained[1] >= run.start:
@@ -193,15 +191,13 @@ def _network_backtest(run: _Run, strategy: Any, user_id: int, predictor: Predict
             "period: it has seen part of the answers, so the result is too good to trust."
         )
     bars = run.bars("1H")
-    try:
-        # The network learned unadjusted prices; the trades run on adjusted ones.
-        predictions = predictor(run.ticker, user_id, _platform_columns(run.bars("1H", "raw")))
-    except FileNotFoundError as exc:
-        raise BacktestError(f"No network is trained for {run.ticker} yet.") from exc
+    # The network learned prices adjusted for splits only; the trades run on adjusted ones.
+    predictions = predictor(strategy.id, _platform_columns(run.bars("1H", "split")))
     sure = predictions[predictions["confidence"] >= ML_MIN_CONFIDENCE]["signal"].str.lower()
     signal = sure[~sure.index.duplicated()].reindex(bars.index)
-    target = target_positions(signal.eq("buy"), signal.eq("sell"), run.allow_short)
-    return "1H", run.simulate(bars, target, "1H", ML_STOP_LOSS, ML_TAKE_PROFIT)
+    shorts = run.shorts(strategy, notes)
+    target = target_positions(signal.eq("buy"), signal.eq("sell"), shorts)
+    return "1H", run.simulate(bars, target, "1H", ML_STOP_LOSS, ML_TAKE_PROFIT, shorts)
 
 
 def _metrics(returns: pd.Series, result) -> dict[str, float]:
@@ -244,11 +240,10 @@ def compare(
     ticker: str,
     start: dt.date,
     end: dt.date,
-    user_id: int,
     allow_short: bool = False,
     slippage_bps: float = SLIPPAGE_BPS,
     source: BarSource | None = None,
-    predictor: Predictor = _default_predictor,
+    predictor: Predictor = network.predict,
     today: dt.date | None = None,
 ) -> dict[str, Any]:
     """Backtest the strategies on one ticker and compare them with buy-and-hold.
@@ -280,7 +275,7 @@ def compare(
         row: dict[str, Any] = {"id": strategy.id, "title": strategy.title, "notes": notes}
         try:
             if strategy.strategy_type == "ml_tf":
-                timeframe, result = _network_backtest(run, strategy, user_id, predictor, notes)
+                timeframe, result = _network_backtest(run, strategy, predictor, notes)
             else:
                 timeframe, result = _rule_backtest(run, strategy, notes)
         except ValueError as exc:

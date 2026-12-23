@@ -70,7 +70,9 @@ CI (`.github/workflows/image.yml`) ověřuje obě varianty.
 /opt/ats/deploy/deploy.sh
 ```
 
-Migrace databáze (Alembic) se spouštějí automaticky při startu kontejneru API.
+Migrace databáze (Alembic) se spouštějí automaticky při startu kontejneru API. Databáze
+a neuronové sítě natrénované uživateli jsou ve svazcích Dockeru (`pgdata`, `networks`) a
+aktualizaci přežijí.
 
 Před sestavením `deploy.sh` kontroluje volné místo. Změna závislostí
 (`server/requirements.lock` nebo začátek `server/Dockerfile` po jejich instalaci) znamená

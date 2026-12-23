@@ -1,9 +1,14 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, JSON, Boolean
-from sqlalchemy.orm import relationship
 from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy.orm import relationship
+
 from database import Base
 
+
 class SignalLog(Base):
+    """A signal of a strategy and what came of it."""
+
     __tablename__ = "signal_logs"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -14,8 +19,8 @@ class SignalLog(Base):
     ticker = Column(String, nullable=False)
     action = Column(String, nullable=False)
     price = Column(Float, nullable=False)
-    debug_data = Column(JSON, nullable=True)
-    executed = Column(Boolean, default=False)
+    debug_data = Column(JSON, nullable=True)  # the bar of the signal and its indicators
+    executed = Column(Boolean, default=False)  # whether it sent an order
     result = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -120,6 +120,6 @@ def test_send_errors_are_reported_not_raised(load_service, monkeypatch, capsys):
 
 def test_without_credentials_the_platform_runs_and_sends_nothing(load_service, capsys):
     service = load_service(SMTP_USER="ats@example.com")
-    service.send_signal_notification("user@example.com", "SPY", "buy", 101.0)
+    service.send_signal_notification("user@example.com", "SPY", "buy", 101.0, "RSI")
     assert FakeSMTP.instances == []
     assert "not set up" in capsys.readouterr().out
