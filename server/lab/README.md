@@ -260,9 +260,11 @@ REQUIRE_TENSORFLOW=1 pytest
 
 ## Forward test (`lab.forward`, `python -m lab.forward`)
 
-- Každý obchodní den D, jakmile je denní bar konečný (45 min po zavření podle kalendáře
-  burzy Alpaca, včetně zkrácených dnů), se ze zmrazených strategií a posledních 500
-  barů do D spočítají pozice na otevření následujícího obchodního dne.
+- Každý obchodní den D, jakmile je denní bar konečný, se ze zmrazených strategií
+  a posledních 500 barů do D spočítají pozice na otevření následujícího obchodního dne.
+  Ceny jsou konečné krátce po zavření, objem až po večerním obchodování: 4 h 20 min po
+  zavření podle kalendáře burzy Alpaca, i u zkrácených dnů. Záznamy z 21. a 22. 12. 2026
+  vznikly dřív (1 h 35 min až 2 h 15 min po zavření), jejich poslední objem je o večer menší.
 - Záznam `journal/<rok>/<D>.json`: pozice všech strategií a instrumentů,
   pravděpodobnosti naučených modelů, poslední bar a otisk barů každého instrumentu,
   registr (název, SHA-256), otisk kódu signálů, image a `prev_sha256` – SHA-256
@@ -274,10 +276,14 @@ REQUIRE_TENSORFLOW=1 pytest
 - Den bez baru některého instrumentu se odmítne a zůstane na další běh.
 - Vyhodnocení (engine nad zaznamenanými pozicemi, `lab.evaluation`) je oddělené a dá se
   opakovat.
+- `compare` odpovídá, zda forward test dělá totéž co backtest: zmrazené strategie projdou
+  celou historii, jak vypadá dnes, a porovnají se s každým záznamem. Rozdíl znamená bar
+  doplněný nebo opravený až po zápisu, nebo signál závislý na víc než 500 barech.
 - Testy: záznamy obsahují signály zmrazených strategií z barů do svého dne, tvoří
   řetězec, dopočet vynechaných dnů, odmítnutí dne bez dat, zákaz přepsání, změna
-  i odstranění záznamu se odhalí; kalendář převádí časy burzy do UTC i v letním čase
-  a u zkráceného dne.
+  i odstranění záznamu se odhalí; záznam čeká na konec večera; denní záznamy se shodují
+  s výpočtem nad celou historií a neúplný objem se v porovnání ukáže; kalendář převádí časy
+  burzy do UTC i v letním čase a u zkráceného dne.
 
 ## Zrcadlo na paper účtu (`lab.mirror`, `python -m lab.mirror`)
 

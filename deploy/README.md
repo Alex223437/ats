@@ -103,14 +103,25 @@ Záznamy jdou do soukromého repozitáře
   `ats-forward:2026-12-21`): nasazení novějšího API na ně nemá vliv. Načtení zmrazené
   strategie navíc odmítne jiný kód signálů nebo jiné verze knihoven.
 - `FORWARD_REGISTRY` je cesta ke zmrazení v klonu (např. `frozen/2026-12-18`).
-- Cron (UTC, po zavření trhu i v letním čase; svátky řeší kalendář burzy):
+- Cron (UTC, úterý až sobota za předchozí obchodní den; svátky řeší kalendář burzy):
   ```
-  35 22 * * 1-5 /opt/ats/deploy/forward.sh >> /var/log/ats-forward.log 2>&1
+  35 1,5,9 * * 2-6 /opt/ats/deploy/forward.sh >> /var/log/ats-forward.log 2>&1
   ```
+  1:35 UTC je po konci večerního obchodování v zimě i v létě: do objemu denního baru se
+  počítají i večerní obchody a modely se učily na celých objemech. Další dva běhy jsou
+  pojistka: po úspěšném prvním nemají co dělat, po neúspěšném (výpadek sítě, chybějící bar)
+  zapíšou záznam ještě před otevřením, jinak by zrcadlo den vynechalo.
+- Kontrola zvenku: GitHub každý obchodní den ověří záznamy v repozitáři ats-forward
+  (`check.py`, po ranním běhu a po zrcadle) a při problému založí issue. Pozná i to, že
+  server neběží.
 - Vynechané dny se při dalším běhu dopočítají postupně, každý jen z barů do svého data
   (`catch_up` v záznamu). Kontrola řetězce:
   `docker compose -f deploy/docker-compose.yml --profile forward run --rm forward
   python -m lab.forward verify --registry /forward/<zmrazení> --journal /forward/journal`.
+- Shoda s backtestem: `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T
+  server python -m lab.forward compare --registry /forward/<zmrazení>
+  --journal /forward/journal` spočítá zmrazené strategie nad celou dnešní historií
+  a porovná s nimi každý záznam.
 
 ## Zrcadlo na paper účtu
 
@@ -141,7 +152,8 @@ paper účtu Alpaca (`python -m lab.mirror`, viz `server/lab/README.md`); zázna
   ```
 - `forward.sh` a `mirror.sh` se střídají přes zámek `/run/lock/ats-forward.lock`
   (oba commitují do stejného klonu). Neúspěšný `git pull` běh nezastaví (záznamy se
-  zapíšou do lokálního klonu) a commity, které nešly pushnout, odešle další běh.
+  zapíšou do lokálního klonu) a commity, které nešly pushnout, odešle další běh, i když
+  mezitím přibyl na GitHubu jiný commit (`pull --rebase`).
   `mirror.sh --dry-run` naplánuje příkazy a nic nepošle ani nezapíše.
 
 ## Vyhodnocení forward testu

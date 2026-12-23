@@ -75,14 +75,17 @@ def run(frozen_root, journal, market, now, **kwargs):
     )
 
 
-def test_nothing_is_written_before_the_first_bar_is_final(frozen_root, market, tmp_path):
-    # 2022-01-03 is the first trading day after the freeze (Friday 2021-12-31).
-    assert run(frozen_root, tmp_path, market, "2022-01-03 21:30") == []
+def test_a_record_waits_until_the_evening_volume_is_in(frozen_root, market, tmp_path):
+    # 2022-01-03 is the first trading day after the freeze (Friday 2021-12-31). The close
+    # is final at 21:45 UTC, the volume of the evening session four hours after the close.
+    for early in ("2022-01-03 21:30", "2022-01-03 22:35", "2022-01-04 01:15"):
+        assert run(frozen_root, tmp_path, market, early) == []
     assert forward.record_paths(tmp_path) == []
+    assert len(run(frozen_root, tmp_path, market, "2022-01-04 01:35")) == 1
 
 
 def test_records_hold_the_frozen_signals_and_form_a_chain(frozen_root, market, tmp_path):
-    written = run(frozen_root, tmp_path, market, "2022-01-05 22:00")
+    written = run(frozen_root, tmp_path, market, "2022-01-06 01:35")
     assert [p.stem for p in written] == ["2022-01-03", "2022-01-04", "2022-01-05"]
     assert forward.verify(tmp_path, frozen_root) == 3
 
@@ -101,15 +104,15 @@ def test_records_hold_the_frozen_signals_and_form_a_chain(frozen_root, market, t
                 expected = item.strategy.signal(window).iloc[-1]
                 assert record["positions"][name][symbol] == expected
         assert all(b["rows"] == forward.HISTORY_BARS for b in record["bars"].values())
-    # Written the evening of each day: only the first two were too late for their open.
+    # Written at once on the last evening: the first two were too late for their open.
     assert [json.loads(p.read_text())["catch_up"] for p in written] == [True, True, False]
 
-    assert run(frozen_root, tmp_path, market, "2022-01-05 23:00") == []  # nothing new
+    assert run(frozen_root, tmp_path, market, "2022-01-06 05:35") == []  # nothing new
 
 
 def test_a_missed_day_is_caught_up_with_its_own_bars_only(frozen_root, market, tmp_path):
-    run(frozen_root, tmp_path, market, "2022-01-03 22:00")
-    later = run(frozen_root, tmp_path, market, "2022-01-07 22:00", until=dt.date(2022, 1, 6))
+    run(frozen_root, tmp_path, market, "2022-01-04 01:35")
+    later = run(frozen_root, tmp_path, market, "2022-01-08 01:35", until=dt.date(2022, 1, 6))
     assert [p.stem for p in later] == ["2022-01-04", "2022-01-05", "2022-01-06"]
     last_bar = json.loads(later[0].read_text())["bars"]["S0"]["last"]
     assert last_bar.startswith("2022-01-04")
@@ -119,12 +122,37 @@ def test_a_missed_day_is_caught_up_with_its_own_bars_only(frozen_root, market, t
 def test_a_day_without_its_bar_is_refused(frozen_root, market, tmp_path):
     source = FakeSource(market, missing={dt.date(2022, 1, 4)})
     with pytest.raises(forward.ForwardError, match="no bar for 2022-01-04"):
-        forward.run(frozen_root, tmp_path, source, FakeCalendar(), now=at("2022-01-04 22:00"))
+        forward.run(frozen_root, tmp_path, source, FakeCalendar(), now=at("2022-01-05 01:35"))
     assert [p.stem for p in forward.record_paths(tmp_path)] == ["2022-01-03"]
 
 
+def test_the_records_agree_with_a_backtest_over_the_whole_history(frozen_root, market, tmp_path):
+    for day in range(4, 9):  # one record every evening, the last of Friday the 7th
+        run(frozen_root, tmp_path, market, f"2022-01-{day:02d} 01:35")
+    found = forward.compare(frozen_root, tmp_path, FakeSource(market))
+    assert sorted(found) == sorted([rule.name for rule in models.rules()] + ["logreg"])
+    for name, item in found.items():
+        assert (item["positions"], item["changed"]) == (5 * len(market), []), name
+        assert max(item["probability_changes"], default=0) < 1e-9, name
+
+
+def test_a_bar_completed_after_the_record_shows_up(frozen_root, market, tmp_path):
+    class Early(FakeSource):
+        """The volume of the evening session is still missing in the last bar."""
+
+        def get_bars(self, request):
+            bars = super().get_bars(request).copy()
+            bars.iloc[-1, bars.columns.get_loc("volume")] *= 0.5
+            return bars
+
+    forward.run(frozen_root, tmp_path, Early(market), FakeCalendar(), now=at("2022-01-04 01:35"))
+    found = forward.compare(frozen_root, tmp_path, FakeSource(market))
+    assert max(found["logreg"]["probability_changes"]) > 1e-4
+    assert found["buy_and_hold"]["changed"] == found["sma_50_200"]["changed"] == []
+
+
 def test_records_are_never_rewritten_and_changes_break_the_chain(frozen_root, market, tmp_path):
-    written = run(frozen_root, tmp_path, market, "2022-01-05 22:00")
+    written = run(frozen_root, tmp_path, market, "2022-01-06 01:35")
     with pytest.raises(FileExistsError):
         forward.write_record(tmp_path, json.loads(written[1].read_text()))
 
@@ -134,11 +162,11 @@ def test_records_are_never_rewritten_and_changes_break_the_chain(frozen_root, ma
     with pytest.raises(forward.ForwardError, match="hash chain"):
         forward.verify(tmp_path, frozen_root)
     with pytest.raises(forward.ForwardError, match="hash chain"):  # run checks first
-        run(frozen_root, tmp_path, market, "2022-01-06 22:00")
+        run(frozen_root, tmp_path, market, "2022-01-07 01:35")
 
 
 def test_a_removed_record_breaks_the_chain(frozen_root, market, tmp_path):
-    written = run(frozen_root, tmp_path, market, "2022-01-05 22:00")
+    written = run(frozen_root, tmp_path, market, "2022-01-06 01:35")
     written[1].unlink()
     with pytest.raises(forward.ForwardError, match="hash chain"):
         forward.verify(tmp_path, frozen_root)
