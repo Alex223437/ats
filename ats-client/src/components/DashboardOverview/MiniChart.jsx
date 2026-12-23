@@ -107,7 +107,7 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
             />
             <Tooltip
               cursor={{ stroke: 'rgba(237,237,237,0.2)', strokeWidth: 1 }}
-              content={<ChartTooltip format={(v) => money(v)} label={(p) => date(p.Date)} />}
+              content={<ChartTooltip format={(v) => money(v)} heading={(p) => date(p.Date)} />}
             />
             <Area
               type="linear"

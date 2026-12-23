@@ -1,8 +1,9 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuthContext } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
+import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import HeaderComponent from './components/HeaderComponent/HeaderComponent';
 import './App.scss';
 
@@ -36,6 +37,7 @@ const toastStyle = {
 const App = () => {
   const { user, logout, loading } = useAuthContext();
   const [longLoad, setLongLoad] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     if (loading) {
@@ -64,26 +66,28 @@ const App = () => {
     <div className="app">
       <HeaderComponent user={user} onLogout={logout} />
       <main className="app__main">
-        <Suspense
-          fallback={
-            <div className="app-loading app-loading--inline">
-              <LoaderSpinner />
-            </div>
-          }
-        >
-          <Routes>
-            <Route path="/" element={page(<Dashboard />)} />
-            <Route path="/login" element={<LoginComponent />} />
-            <Route path="/register" element={<RegisterComponent />} />
-            <Route path="/trades" element={page(<TradingPage />)} />
-            <Route path="/settings" element={page(<SettingsPage />)} />
-            <Route path="/strategy" element={page(<StrategyPage />)} />
-            <Route path="/analytics" element={page(<AnalyticsPage />)} />
-            <Route path="/backtest" element={page(<BacktestPage />)} />
-            <Route path="/advisor" element={page(<AdvisorPage />)} />
-            <Route path="/advisor/evidence" element={page(<EvidencePage />)} />
-          </Routes>
-        </Suspense>
+        <ErrorBoundary key={pathname}>
+          <Suspense
+            fallback={
+              <div className="app-loading app-loading--inline">
+                <LoaderSpinner />
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="/" element={page(<Dashboard />)} />
+              <Route path="/login" element={<LoginComponent />} />
+              <Route path="/register" element={<RegisterComponent />} />
+              <Route path="/trades" element={page(<TradingPage />)} />
+              <Route path="/settings" element={page(<SettingsPage />)} />
+              <Route path="/strategy" element={page(<StrategyPage />)} />
+              <Route path="/analytics" element={page(<AnalyticsPage />)} />
+              <Route path="/backtest" element={page(<BacktestPage />)} />
+              <Route path="/advisor" element={page(<AdvisorPage />)} />
+              <Route path="/advisor/evidence" element={page(<EvidencePage />)} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <Toaster
         position="bottom-right"
