@@ -56,7 +56,10 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
       text: t(
         'A backtest shows how it would have traded in the past, next to simply holding the stock.'
       ),
-      action: { to: '/strategy', label: t('Create a strategy') },
+      // With a strategy already running, only the test of it is missing.
+      action: hasRunningStrategy
+        ? { to: '/backtest', label: t('Test it') }
+        : { to: '/strategy', label: t('Create a strategy') },
     },
     {
       done: hasRunningStrategy,
