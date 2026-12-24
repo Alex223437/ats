@@ -40,7 +40,7 @@ const BacktestPage = () => {
           'Replay strategies on past prices, next to simply holding the stock. Nothing is sent to the broker.'
         )}
       />
-      <div className="split">
+      <div className="split split--results">
         <AsideBacktest onRun={handleBacktestRun} running={loading} />
         <div className="split__main">
           {loading ? (

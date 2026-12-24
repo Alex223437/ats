@@ -13,8 +13,10 @@ const HINT = t(
 );
 
 const TickerOverview = ({ tickers = [], watched = 0, loading = false }) => {
-  const rows = Array.isArray(tickers) ? tickers.filter((t) => t && typeof t === 'object') : [];
-  const priced = rows.some((t) => t.price !== null);
+  const rows = Array.isArray(tickers)
+    ? tickers.filter((row) => row && typeof row === 'object')
+    : [];
+  const priced = rows.some((row) => row.price !== null);
 
   if (loading) {
     return (
@@ -70,14 +72,14 @@ const TickerOverview = ({ tickers = [], watched = 0, loading = false }) => {
             </tr>
           </thead>
           <tbody>
-            {rows.map((t, i) => (
-              <tr key={t.symbol || i}>
-                <td className="ticker">{t.symbol || '—'}</td>
-                <td className="num">{money(t.price)}</td>
-                <td className="num">{number(t.rsi, 1)}</td>
-                <td className="num">{money(t.ema_10)}</td>
+            {rows.map((row, i) => (
+              <tr key={row.symbol || i}>
+                <td className="ticker">{row.symbol || '—'}</td>
+                <td className="num">{money(row.price)}</td>
+                <td className="num">{number(row.rsi, 1)}</td>
+                <td className="num">{money(row.ema_10)}</td>
                 <td>
-                  <SignalMark action={t.signal} />
+                  <SignalMark action={row.signal} />
                 </td>
               </tr>
             ))}

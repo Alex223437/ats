@@ -469,6 +469,13 @@ svg {
   margin-right: -12px;
 }
 
+@media (max-width: 1200px) {
+  .table th,
+  .table td {
+    padding-inline: 10px;
+  }
+}
+
 /* A wide table with explained headers: the headers may break, the figures never do. */
 .table--wide th {
   height: auto;
@@ -481,6 +488,13 @@ svg {
   .table--wide th,
   .table--wide td {
     padding-inline: 8px;
+  }
+}
+
+@media (max-width: 1300px) {
+  .table--wide th,
+  .table--wide td {
+    padding-inline: 6px;
   }
 }
 

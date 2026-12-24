@@ -45,7 +45,7 @@ export default function TradesTable({ orders = [], loading = false, filtered = f
                 <th>{t('Ticker')}</th>
                 <th>{t('Side')}</th>
                 <th>{t('Because of')}</th>
-                <th className="num">{t('Shares')}</th>
+                <th className="num">{t('Shares|quantity')}</th>
                 <th className="num">{t('Price')}</th>
                 <th className="num">{t('Profit')}</th>
                 <th>{t('Status')}</th>

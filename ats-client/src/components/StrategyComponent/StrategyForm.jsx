@@ -63,7 +63,7 @@ export const TickerPicker = ({ tickers, selected, onChange, disabled }) =>
             aria-pressed={on}
             disabled={disabled}
             onClick={() =>
-              onChange(on ? selected.filter((t) => t !== ticker) : [...selected, ticker])
+              onChange(on ? selected.filter((other) => other !== ticker) : [...selected, ticker])
             }
           >
             {ticker}

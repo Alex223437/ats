@@ -84,30 +84,42 @@ const check = (node, where) => {
   }
 };
 
-const walk = (node, file) => {
+/** A variable called t hides the translation: t('…') under it ends the page with an error. */
+const hidesTranslation = (node) =>
+  [...(node.params ?? []), ...(node.type === 'VariableDeclarator' ? [node.id] : [])].some(
+    (variable) => ['t', 'plural'].includes(variable.name)
+  );
+
+const walk = (node, file, translates) => {
   if (!node || typeof node.type !== 'string' || node.type === 'ImportDeclaration') return;
   check(node, `${file}:${node.loc.start.line}`);
+  if (translates && hidesTranslation(node)) {
+    problems.push(`${file}:${node.loc.start.line} a variable hides t() or plural(), rename it`);
+  }
   // Its texts are looked at with the call.
   if (node.type === 'CallExpression' && ['t', 'plural'].includes(node.callee.name)) {
-    node.arguments.filter((a) => constant(a) === null).forEach((a) => walk(a, file));
+    node.arguments.filter((a) => constant(a) === null).forEach((a) => walk(a, file, translates));
     return;
   }
   // The text of <T> is looked at with its element.
   if (node.type === 'JSXOpeningElement' && node.name.name === 'T') {
-    node.attributes.filter((a) => a.name?.name !== 'text').forEach((a) => walk(a, file));
+    node.attributes
+      .filter((a) => a.name?.name !== 'text')
+      .forEach((a) => walk(a, file, translates));
     return;
   }
   for (const [key, child] of Object.entries(node)) {
     if (key === 'loc' || key.endsWith('Comments')) continue;
-    if (Array.isArray(child)) child.forEach((item) => walk(item, file));
-    else if (child && typeof child === 'object') walk(child, file);
+    if (Array.isArray(child)) child.forEach((item) => walk(item, file, translates));
+    else if (child && typeof child === 'object') walk(child, file, translates);
   }
 };
 
 for (const name of readdirSync(SRC, { recursive: true })) {
   if (!/\.jsx?$/.test(name) || name.startsWith('i18n')) continue;
   const code = readFileSync(join(SRC, name), 'utf8');
-  walk(parse(code, { sourceType: 'module', plugins: ['jsx'] }).program, join('src', name));
+  const { program } = parse(code, { sourceType: 'module', plugins: ['jsx'] });
+  walk(program, join('src', name), code.includes("from '@/i18n'"));
 }
 
 for (const [text, translation] of Object.entries(czech)) {

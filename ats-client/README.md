@@ -34,3 +34,22 @@ Rozhraní je v češtině a angličtině. Poprvé rozhodne jazyk prohlížeče, 
 
 `npm run check:texts` najde text bez překladu, text mimo `t()` i překlad, který už nikdo
 nepoužívá. Texty serveru hlídá `server/tests/platform/test_translations.py`. Obojí běží v CI.
+
+### Pojmy
+
+Zavedené obchodní termíny se nepřekládají doslova. České texty používají jeden výraz pro jednu věc:
+
+| V rozhraní                            | Anglicky                        | Poznámka                                                                |
+| ------------------------------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| Long, short                           | long, short                     | jako na obchodních platformách; nápověda uvádí dlouhou a krátkou pozici |
+| Prodej na krátko                      | short selling                   | podoba z nařízení EU č. 236/2012 a z webu ČNB                           |
+| Stop loss, take profit, trailing stop | stejně                          | nepřekládají se                                                         |
+| Tržní, limitní, stop-limitní příkaz   | market, limit, stop limit order |                                                                         |
+| Skluz                                 | slippage                        |                                                                         |
+| Max. drawdown                         | max drawdown                    | nápověda ho vysvětluje jako největší propad z předchozího maxima        |
+| Buy and hold                          | buy and hold                    | česky „kup a drž“                                                       |
+| Nákupní signál, prodejní signál       | buy signal, sell signal         |                                                                         |
+| Demo účet, reálný účet                | paper account, live account     |                                                                         |
+| Časový rámec                          | timeframe                       |                                                                         |
+| Úspěšnost                             | win rate                        | podíl ziskových obchodů                                                 |
+| Titul, ticker                         | stock or fund, ticker           | titul je akcie nebo fond, ticker jeho zkratka                           |

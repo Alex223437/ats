@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Card from '@/components/ui/Card';
+import ColumnTitle from '@/components/ui/ColumnTitle';
 import EmptyState from '@/components/ui/EmptyState';
 import Segmented from '@/components/ui/Segmented';
 import CircleIcon from '@/assets/svg/circle.svg?react';
@@ -50,7 +51,15 @@ export default function BacktestTradesTable({ strategies }) {
           <table className="table">
             <thead>
               <tr>
-                <th>{t('Position')}</th>
+                <th>
+                  <ColumnTitle
+                    hint={t(
+                      'A long position earns when the price rises, a short one when it falls.'
+                    )}
+                  >
+                    {t('Position')}
+                  </ColumnTitle>
+                </th>
                 <th>{t('Opened')}</th>
                 <th className="num">{t('Entry price')}</th>
                 <th>{t('Closed')}</th>
@@ -60,20 +69,20 @@ export default function BacktestTradesTable({ strategies }) {
               </tr>
             </thead>
             <tbody>
-              {trades.map((t) => (
-                <tr key={t.entry_time + t.side}>
-                  <td>{label(t.side)}</td>
-                  <td className="secondary tnum">{when(t.entry_time)}</td>
-                  <td className="num">{money(t.entry_price)}</td>
-                  <td className="secondary tnum">{when(t.exit_time)}</td>
-                  <td className="num">{money(t.exit_price)}</td>
+              {trades.map((trade) => (
+                <tr key={trade.entry_time + trade.side}>
+                  <td>{label(trade.side)}</td>
+                  <td className="secondary tnum">{when(trade.entry_time)}</td>
+                  <td className="num">{money(trade.entry_price)}</td>
+                  <td className="secondary tnum">{when(trade.exit_time)}</td>
+                  <td className="num">{money(trade.exit_price)}</td>
                   <td className="secondary">
-                    {t.exit_reason === 'signal' && t.side === 'short'
+                    {trade.exit_reason === 'signal' && trade.side === 'short'
                       ? t('Buy signal')
-                      : EXITS[t.exit_reason]}
+                      : EXITS[trade.exit_reason]}
                   </td>
-                  <td className={`num ${tone(t.return)}`}>
-                    {ratioPercent(t.return, { signed: true })}
+                  <td className={`num ${tone(trade.return)}`}>
+                    {ratioPercent(trade.return, { signed: true })}
                   </td>
                 </tr>
               ))}
