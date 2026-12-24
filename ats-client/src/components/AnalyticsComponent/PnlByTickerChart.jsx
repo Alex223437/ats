@@ -5,6 +5,7 @@ import Segmented from '@/components/ui/Segmented';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import ArrowIcon from '@/assets/svg/arrow1.svg?react';
 import { signedMoney, tone } from '@/utils/format';
+import { t } from '@/i18n';
 
 /** Result per ticker or per strategy as a ranked list with thin bars. */
 export default function PnLByTickerChart({ byTicker = [], byStrategy = [], loading = false }) {
@@ -15,16 +16,16 @@ export default function PnLByTickerChart({ byTicker = [], byStrategy = [], loadi
   return (
     <Card
       className="ranking-card"
-      title="Result by"
+      title={t('Result by')}
       actions={
         <Segmented
           size="sm"
-          label="Group by"
+          label={t('Group by')}
           value={view}
           onChange={setView}
           options={[
-            { value: 'ticker', label: 'Ticker' },
-            { value: 'strategy', label: 'Strategy' },
+            { value: 'ticker', label: t('Ticker') },
+            { value: 'strategy', label: t('Strategy') },
           ]}
         />
       }
@@ -32,8 +33,10 @@ export default function PnLByTickerChart({ byTicker = [], byStrategy = [], loadi
       {loading ? (
         <SkeletonBlock rows={5} />
       ) : rows.length === 0 ? (
-        <EmptyState doodle={ArrowIcon} title="Nothing to rank yet" compact>
-          Results per {view} appear after the first closed trades.
+        <EmptyState doodle={ArrowIcon} title={t('Nothing to rank yet')} compact>
+          {view === 'ticker'
+            ? t('Results per ticker appear after the first closed trades.')
+            : t('Results per strategy appear after the first closed trades.')}
         </EmptyState>
       ) : (
         <div className="ranking-card__body">

@@ -13,20 +13,21 @@ import EmptyState from '@/components/ui/EmptyState';
 import Segmented from '@/components/ui/Segmented';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import SunIcon from '@/assets/svg/sun.svg?react';
-import { money, percent, date, shortDate, tone } from '@/utils/format';
+import { money, number, percent, date, shortDate, tone } from '@/utils/format';
 import { tickerName } from '@/utils/tickers';
 import { axisWidth, chartGrid, ChartTooltip, dateAxis, valueAxis } from '@/components/ui/chart';
+import { t } from '@/i18n';
 import './DashboardOverview.scss';
 
 const RANGES = [
-  { value: 21, label: '1M', words: 'over 1 month' },
-  { value: 63, label: '3M', words: 'over 3 months' },
-  { value: 126, label: '6M', words: 'over 6 months' },
-  { value: 252, label: '1Y', words: 'over 1 year' },
+  { value: 21, label: '1M', words: (end) => t('over 1 month to {end}', { end }) },
+  { value: 63, label: '3M', words: (end) => t('over 3 months to {end}', { end }) },
+  { value: 126, label: '6M', words: (end) => t('over 6 months to {end}', { end }) },
+  { value: 252, label: t('1Y'), words: (end) => t('over 1 year to {end}', { end }) },
 ];
 
 /** Whole dollars on the axis, cents only for cheap stocks. */
-const axisPrice = (max) => (value) => value.toFixed(max < 20 ? 2 : 0);
+const axisPrice = (max) => (value) => number(value, max < 20 ? 2 : 0);
 
 /** The main chart of the dashboard: closing prices of the selected ticker. */
 const MiniChart = ({ data = [], ticker, loading = false }) => {
@@ -34,9 +35,9 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
 
   if (!ticker) {
     return (
-      <Card className="price-chart" title="Price">
-        <EmptyState doodle={SunIcon} title="No ticker picked">
-          Add one to the watchlist, for example SPY or AAPL, and its price chart opens here.
+      <Card className="price-chart" title={t('Price')}>
+        <EmptyState doodle={SunIcon} title={t('No ticker picked')}>
+          {t('Add one to the watchlist, for example SPY or AAPL, and its price chart opens here.')}
         </EmptyState>
       </Card>
     );
@@ -47,9 +48,13 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
       <Card className="price-chart" title={ticker} subtitle={tickerName(ticker)}>
         <div className="chart-placeholder price-chart__placeholder">
           {loading ? (
-            <LoaderSpinner label={`Loading ${ticker} prices`} showLabel />
+            <LoaderSpinner label={t('Loading {ticker} prices', { ticker })} showLabel />
           ) : (
-            <p>No prices for {ticker} right now. Open the page again in a few minutes.</p>
+            <p>
+              {t('No prices for {ticker} right now. Open the page again in a few minutes.', {
+                ticker,
+              })}
+            </p>
           )}
         </div>
       </Card>
@@ -63,8 +68,8 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
   // A ticker listed not long ago has less history than the range asks for.
   const period =
     points.length < range
-      ? `since ${date(first.Date)}`
-      : `${RANGES.find((r) => r.value === range).words} to ${date(last.Date)}`;
+      ? t('since {date}', { date: date(first.Date) })
+      : RANGES.find((r) => r.value === range).words(date(last.Date));
   const max = Math.max(...points.map((p) => p.Close));
   const axisLabel = axisPrice(max);
 
@@ -85,7 +90,13 @@ const MiniChart = ({ data = [], ticker, loading = false }) => {
             )}
           </div>
         </div>
-        <Segmented size="sm" label="Period" options={RANGES} value={range} onChange={setRange} />
+        <Segmented
+          size="sm"
+          label={t('Period')}
+          options={RANGES}
+          value={range}
+          onChange={setRange}
+        />
       </div>
 
       <div className="price-chart__plot">

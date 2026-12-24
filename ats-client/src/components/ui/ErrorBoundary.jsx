@@ -1,6 +1,7 @@
 import { Component } from 'react';
 import Card from './Card';
 import EmptyState from './EmptyState';
+import { t } from '@/i18n';
 
 /** Keeps the header and the menu when a page fails; without it the window went blank. */
 class ErrorBoundary extends Component {
@@ -16,18 +17,18 @@ class ErrorBoundary extends Component {
       <div className="page">
         <Card>
           <EmptyState
-            title="This page stopped working"
+            title={t('This page stopped working')}
             action={
               <button
                 type="button"
                 className="btn btn--primary"
                 onClick={() => window.location.reload()}
               >
-                Open it again
+                {t('Open it again')}
               </button>
             }
           >
-            It is a mistake in ATS, your account and your strategies are fine.
+            {t('It is a mistake in ATS, your account and your strategies are fine.')}
           </EmptyState>
         </Card>
       </div>

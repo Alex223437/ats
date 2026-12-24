@@ -5,53 +5,56 @@ import StatusDot from '@/components/ui/StatusDot';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import CircleIcon from '@/assets/svg/circle.svg?react';
 import { dateTime, label, money, shares, signedMoney, tone } from '@/utils/format';
+import { t } from '@/i18n';
 
 const STATES = {
-  filled: ['positive', 'Filled'],
-  partially_filled: ['accent', 'Partly filled'],
-  rejected: ['negative', 'Refused'],
-  lost: ['negative', 'Not received'],
-  canceled: ['neutral', 'Canceled'],
-  expired: ['neutral', 'Expired'],
-  replaced: ['neutral', 'Changed at Alpaca'],
+  filled: ['positive', t('Filled')],
+  partially_filled: ['accent', t('Partly filled')],
+  rejected: ['negative', t('Refused')],
+  lost: ['negative', t('Not received')],
+  canceled: ['neutral', t('Canceled')],
+  expired: ['neutral', t('Expired')],
+  replaced: ['neutral', t('Changed at Alpaca')],
 };
 
 /** The orders of the strategies, what came of them and what the closing ones earned. */
 export default function TradesTable({ orders = [], loading = false, filtered = false }) {
   const hasData = orders.length > 0;
   return (
-    <Card title={hasData ? `Orders (${orders.length})` : 'Orders'}>
+    <Card title={hasData ? t('Orders ({count})', { count: orders.length }) : t('Orders')}>
       {loading ? (
         <SkeletonBlock rows={5} />
       ) : !hasData ? (
         <EmptyState
           doodle={CircleIcon}
-          title={filtered ? 'No orders match the filters' : 'No orders yet'}
+          title={filtered ? t('No orders match the filters') : t('No orders yet')}
           compact
         >
           {filtered
-            ? 'Try a longer period, or another strategy or ticker.'
-            : 'Orders of the strategies that trade for you show up here. The ones you place by hand are on the Trading page.'}
+            ? t('Try a longer period, or another strategy or ticker.')
+            : t(
+                'Orders of the strategies that trade for you show up here. The ones you place by hand are on the Trading page.'
+              )}
         </EmptyState>
       ) : (
         <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Ticker</th>
-                <th>Side</th>
-                <th>Because of</th>
-                <th className="num">Shares</th>
-                <th className="num">Price</th>
-                <th className="num">Profit</th>
-                <th>Status</th>
-                <th>Strategy</th>
+                <th>{t('Time')}</th>
+                <th>{t('Ticker')}</th>
+                <th>{t('Side')}</th>
+                <th>{t('Because of')}</th>
+                <th className="num">{t('Shares')}</th>
+                <th className="num">{t('Price')}</th>
+                <th className="num">{t('Profit')}</th>
+                <th>{t('Status')}</th>
+                <th>{t('Strategy')}</th>
               </tr>
             </thead>
             <tbody>
               {orders.map((order) => {
-                const [statusTone, status] = STATES[order.status] || ['accent', 'Waiting'];
+                const [statusTone, status] = STATES[order.status] || ['accent', t('Waiting')];
                 return (
                   <tr key={order.id}>
                     <td className="secondary tnum">{dateTime(order.time)}</td>

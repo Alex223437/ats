@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '@/services/apiService';
 import { reasonOf } from '@/utils/errors';
+import { t } from '@/i18n';
 
 // A market order fills a moment after it was sent.
 const FILLED_AFTER = 2500;
@@ -37,7 +38,7 @@ const useTradingApi = () => {
         const missing = error.response?.status === 404;
         setBroker({
           connected: false,
-          error: missing ? '' : reasonOf(error, 'Could not reach the server, try again later.'),
+          error: missing ? '' : reasonOf(error, t('Could not reach the server, try again later.')),
         });
       }
     };

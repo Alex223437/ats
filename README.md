@@ -35,8 +35,9 @@ npm install
 npm run dev
 ```
 
-Aplikace běží na `http://localhost:5173`. Po registraci připojte v nastavení vlastní paper
-účet Alpaca, na něm strategie obchodují s virtuálními penězi.
+Aplikace běží na `http://localhost:5173`, česky nebo anglicky podle prohlížeče a volby v nastavení
+(jak se texty překládají, popisuje `ats-client/README.md`). Po registraci připojte v nastavení
+vlastní paper účet Alpaca, na něm strategie obchodují s virtuálními penězi.
 
 ### Testy
 
@@ -52,7 +53,7 @@ z `requirements.lock`.
 
 ```
 .
-├── ats-client/       # frontend (React)
+├── ats-client/       # frontend (React, česky a anglicky)
 ├── deploy/           # produkční nasazení, forward test a zrcadlo (deploy/README.md)
 └── server/           # backend (FastAPI, PostgreSQL, TensorFlow, Docker)
     └── lab/          # metodika diplomové práce: backtest, ladění, statistika (lab/README.md)

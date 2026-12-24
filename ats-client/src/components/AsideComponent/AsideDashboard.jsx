@@ -6,6 +6,7 @@ import { reasonOf } from '@/utils/errors';
 import { isTicker, suggestTickers, tickerName } from '@/utils/tickers';
 import Card from '@/components/ui/Card';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
+import { t } from '@/i18n';
 import './AsideLayout.scss';
 
 /** The watchlist: tickers the dashboard, the strategies and the backtests work with. */
@@ -17,17 +18,18 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
   const addStock = async (raw) => {
     const ticker = raw.toUpperCase().trim();
     if (!ticker) return;
-    if (stocks.includes(ticker)) return toast.error(`${ticker} is already in your watchlist`);
+    if (stocks.includes(ticker))
+      return toast.error(t('{ticker} is already in your watchlist', { ticker }));
     if (!isTicker(ticker))
-      return toast.error(`No ticker ${ticker} in the list of US stocks and ETFs`);
+      return toast.error(t('No ticker {ticker} in the list of US stocks and ETFs', { ticker }));
     try {
       await addUserStock(ticker);
       setStocks((prev) => [...prev, ticker]);
       if (!selectedStock) setSelectedStock(ticker);
       setNewStock('');
-      toast.success(`${ticker} added to your watchlist`);
+      toast.success(t('{ticker} added to your watchlist', { ticker }));
     } catch (err) {
-      toast.error(reasonOf(err, `Could not add ${ticker}`));
+      toast.error(reasonOf(err, t('Could not add {ticker}', { ticker })));
     }
   };
 
@@ -40,25 +42,25 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
     try {
       await removeUserStock(ticker);
     } catch (err) {
-      toast.error(reasonOf(err, `Could not remove ${ticker}`));
+      toast.error(reasonOf(err, t('Could not remove {ticker}', { ticker })));
       return;
     }
     setStocks((prev) => prev.filter((t) => t !== ticker));
     if (selectedStock === ticker) setSelectedStock(stocks.find((t) => t !== ticker) || '');
-    toast.success(`${ticker} removed from your watchlist`);
+    toast.success(t('{ticker} removed from your watchlist', { ticker }));
   };
 
   return (
     <Card
       className="watchlist"
-      title="Watchlist"
-      hint="Tickers you follow. The chart, the market overview and your strategies use them."
+      title={t('Watchlist')}
+      hint={t('Tickers you follow. The chart, the market overview and your strategies use them.')}
     >
       {loading ? (
         <SkeletonBlock rows={4} />
       ) : stocks.length === 0 ? (
         <p className="watchlist__empty">
-          Tickers you want to follow, for example SPY for the S&amp;P 500 or AAPL for Apple.
+          {t('Tickers you want to follow, for example SPY for the S&P 500 or AAPL for Apple.')}
         </p>
       ) : (
         <ul className="watchlist__list">
@@ -82,8 +84,8 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
                 type="button"
                 className="icon-btn watchlist__remove"
                 onClick={() => handleRemove(stock)}
-                aria-label={`Remove ${stock} from the watchlist`}
-                title="Remove"
+                aria-label={t('Remove {stock} from the watchlist', { stock })}
+                title={t('Remove')}
               >
                 <X aria-hidden="true" />
               </button>
@@ -94,19 +96,19 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
 
       <form className="watchlist__form" onSubmit={handleSubmit} autoComplete="off">
         <label htmlFor="watchlist-add" className="visually-hidden">
-          Add a ticker
+          {t('Add a ticker')}
         </label>
         <input
           id="watchlist-add"
           type="text"
-          placeholder="Ticker or company"
+          placeholder={t('Ticker or company')}
           value={newStock}
           onChange={(e) => setNewStock(e.target.value.toUpperCase())}
         />
         <button
           type="submit"
           className="btn btn--secondary"
-          aria-label="Add ticker"
+          aria-label={t('Add ticker')}
           disabled={!newStock.trim()}
         >
           <Plus aria-hidden="true" />

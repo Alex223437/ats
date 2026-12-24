@@ -4,6 +4,7 @@ import useSettingsApi from '@/hooks/useSettingsApi';
 import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import Segmented from '@/components/ui/Segmented';
+import { t } from '@/i18n';
 
 const NotificationSettingsCard = () => {
   const { fetchNotifications, updateNotifications, notificationSettings, updatingNotifications } =
@@ -37,35 +38,35 @@ const NotificationSettingsCard = () => {
         notify_on_order_filled: onOrderFilled,
         notify_on_error: onError,
       });
-      toast.success('Notifications saved');
+      toast.success(t('Notifications saved'));
     } catch {
-      toast.error('Notifications were not saved, try again');
+      toast.error(t('Notifications were not saved, try again'));
     }
   };
 
   const options = [
-    ['signal', 'A strategy gives a signal', onSignal, setOnSignal],
-    ['filled', 'An order is filled', onOrderFilled, setOnOrderFilled],
-    ['error', 'Something goes wrong, for example a rejected order', onError, setOnError],
+    ['signal', t('A strategy gives a signal'), onSignal, setOnSignal],
+    ['filled', t('An order is filled'), onOrderFilled, setOnOrderFilled],
+    ['error', t('Something goes wrong, for example a rejected order'), onError, setOnError],
   ];
 
   return (
     <Card as="form" onSubmit={handleSave}>
       <div className="form-grid form-grid--3">
-        <Field label="Emails" help="They go to the address of your account.">
+        <Field label={t('Emails')} help={t('They go to the address of your account.')}>
           <Segmented
             block
-            label="Emails"
+            label={t('Emails')}
             value={emailAlerts ? 'on' : 'off'}
             onChange={(v) => setEmailAlerts(v === 'on')}
             options={[
-              { value: 'on', label: 'On' },
-              { value: 'off', label: 'Off' },
+              { value: 'on', label: t('On') },
+              { value: 'off', label: t('Off') },
             ]}
           />
         </Field>
         <fieldset className="settings-checks form-grid__wide" disabled={!emailAlerts}>
-          <legend className="field__label">Email me when</legend>
+          <legend className="field__label">{t('Email me when')}</legend>
           {options.map(([key, text, checked, set]) => (
             <label key={key} className="check">
               <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
@@ -76,7 +77,7 @@ const NotificationSettingsCard = () => {
       </div>
       <div className="settings-actions">
         <button type="submit" className="btn btn--primary" disabled={updatingNotifications}>
-          {updatingNotifications ? 'Saving…' : 'Save notifications'}
+          {updatingNotifications ? t('Saving…') : t('Save notifications')}
         </button>
       </div>
     </Card>

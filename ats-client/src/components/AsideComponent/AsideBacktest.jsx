@@ -6,6 +6,8 @@ import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import Segmented from '@/components/ui/Segmented';
 import { MAX_STRATEGIES } from '../BacktestComponents/backtestText';
+import { t } from '@/i18n';
+import T from '@/i18n/T';
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const yearsAgo = (years) => {
@@ -16,9 +18,9 @@ const yearsAgo = (years) => {
 
 const PERIODS = [
   { value: '0.5', label: '6M' },
-  { value: '1', label: '1Y' },
-  { value: '2', label: '2Y' },
-  { value: '5', label: '5Y' },
+  { value: '1', label: t('1Y') },
+  { value: '2', label: t('2Y') },
+  { value: '5', label: t('5Y') },
 ];
 
 /** What to replay: strategies, ticker, period and trading costs. */
@@ -59,15 +61,18 @@ const AsideBacktest = ({ onRun, running }) => {
     <Card
       as="form"
       className="side-form split__side--sticky"
-      title="Replay"
+      title={t('Replay')}
       onSubmit={handleSubmit}
     >
       <div className="side-form__fields">
         <Field
-          label="Strategies"
-          hint={`Pick up to ${MAX_STRATEGIES} to compare them on the same days. Buy and hold is always included.`}
+          label={t('Strategies')}
+          hint={t(
+            'Pick up to {max} to compare them on the same days. Buy and hold is always included.',
+            { max: MAX_STRATEGIES }
+          )}
         >
-          <div className="backtest-form__strategies" role="group" aria-label="Strategies">
+          <div className="backtest-form__strategies" role="group" aria-label={t('Strategies')}>
             {(strategies || []).map((s) => {
               const checked = strategyIds.includes(s.id);
               return (
@@ -85,23 +90,26 @@ const AsideBacktest = ({ onRun, running }) => {
           </div>
           {strategies?.length === 0 && (
             <p className="field__help">
-              No strategies yet.{' '}
-              <Link to="/strategy" className="link">
-                Create one
-              </Link>{' '}
-              first.
+              <T
+                text="No strategies yet. {link} first."
+                link={
+                  <Link to="/strategy" className="link">
+                    {t('Create one')}
+                  </Link>
+                }
+              />
             </p>
           )}
         </Field>
 
-        <Field label="Ticker" htmlFor="bt-ticker">
+        <Field label={t('Ticker')} htmlFor="bt-ticker">
           <select
             id="bt-ticker"
             value={ticker}
             onChange={(e) => setTicker(e.target.value)}
             required
           >
-            <option value="">Pick a ticker</option>
+            <option value="">{t('Pick a ticker')}</option>
             {stockList.map((t) => (
               <option key={t} value={t}>
                 {t}
@@ -110,17 +118,17 @@ const AsideBacktest = ({ onRun, running }) => {
           </select>
         </Field>
 
-        <Field label="Period">
+        <Field label={t('Period')}>
           <Segmented
             block
-            label="Period"
+            label={t('Period')}
             options={PERIODS}
             value={period}
             onChange={choosePeriod}
           />
           <div className="backtest-form__dates">
             <label className="backtest-form__date">
-              <span>From</span>
+              <span>{t('From')}</span>
               <input
                 type="date"
                 value={startDate}
@@ -132,7 +140,7 @@ const AsideBacktest = ({ onRun, running }) => {
               />
             </label>
             <label className="backtest-form__date">
-              <span>To</span>
+              <span>{t('To')}</span>
               <input
                 type="date"
                 value={endDate}
@@ -147,9 +155,11 @@ const AsideBacktest = ({ onRun, running }) => {
         </Field>
 
         <Field
-          label="Slippage per order"
+          label={t('Slippage per order')}
           htmlFor="bt-slippage"
-          hint="How much worse than the quoted price an order fills. 0.05% suits large stocks and ETFs."
+          hint={t(
+            'How much worse than the quoted price an order fills. 0.05% suits large stocks and ETFs.'
+          )}
         >
           <div className="input-unit">
             <input
@@ -172,7 +182,7 @@ const AsideBacktest = ({ onRun, running }) => {
             checked={allowShort}
             onChange={(e) => setAllowShort(e.target.checked)}
           />
-          Bet on falls too (short selling)
+          {t('Bet on falls too (short selling)')}
         </label>
       </div>
 
@@ -182,7 +192,7 @@ const AsideBacktest = ({ onRun, running }) => {
         disabled={running || !strategyIds.length}
       >
         <Play aria-hidden="true" />
-        {running ? 'Running…' : 'Run backtest'}
+        {running ? t('Running…') : t('Run backtest')}
       </button>
     </Card>
   );

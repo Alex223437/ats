@@ -10,6 +10,7 @@ import OrderSize, { isWholeShares, ShortSelling } from './OrderSize';
 import { reasonOf } from '@/utils/errors';
 import { FormSection } from './StrategyForm';
 import { ALERTS, AUTOMATION_MODES, automationHelp, modeOf } from './strategyText';
+import { t } from '@/i18n';
 import './StrategyForm.scss';
 
 /** Two years of prices up to today, what a new model learns from. */
@@ -51,7 +52,7 @@ const TensorFlowStrategyForm = ({
   useEffect(() => {
     fetchUserStocks()
       .then(setAvailableTickers)
-      .catch(() => toast.error('Could not load your watchlist'));
+      .catch(() => toast.error(t('Could not load your watchlist')));
   }, []);
 
   const sizeBy = useNotional ? 'dollars' : useBalancePercent ? 'percent' : 'shares';
@@ -63,9 +64,9 @@ const TensorFlowStrategyForm = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return toast.error('Give the strategy a name');
-    if (!selectedTicker) return toast.error('Pick the ticker the network learns and trades');
-    if (!(tradeAmount > 0)) return toast.error('Set the size of each purchase');
+    if (!title.trim()) return toast.error(t('Give the strategy a name'));
+    if (!selectedTicker) return toast.error(t('Pick the ticker the network learns and trades'));
+    if (!(tradeAmount > 0)) return toast.error(t('Set the size of each purchase'));
     setSaving(true);
     try {
       const settings = {
@@ -81,9 +82,9 @@ const TensorFlowStrategyForm = ({
         strategy_type: 'ml_tf',
       };
       await onSave(settings, [selectedTicker]);
-      toast.success(`${title} saved`);
+      toast.success(t('{title} saved', { title }));
     } catch (err) {
-      toast.error(reasonOf(err, 'The strategy was not saved, try again'));
+      toast.error(reasonOf(err, t('The strategy was not saved, try again')));
     } finally {
       setSaving(false);
     }
@@ -103,32 +104,34 @@ const TensorFlowStrategyForm = ({
       as="form"
       className="editor"
       onSubmit={handleSubmit}
-      title={strategy ? strategy.title : 'New strategy'}
-      subtitle="Buys and sells on the signals of a neural network you train"
+      title={strategy ? strategy.title : t('New strategy')}
+      subtitle={t('Buys and sells on the signals of a neural network you train')}
       actions={typeSwitch}
     >
       {strategy?.is_enabled && (
-        <p className="editor__notice">This strategy is running. Stop it to change its settings.</p>
+        <p className="editor__notice">
+          {t('This strategy is running. Stop it to change its settings.')}
+        </p>
       )}
 
-      <FormSection step={1} title="Name and ticker">
-        <Field label="Name" htmlFor="tf-title">
+      <FormSection step={1} title={t('Name and ticker')}>
+        <Field label={t('Name')} htmlFor="tf-title">
           <input
             id="tf-title"
             type="text"
             value={title}
-            placeholder="Network on SPY"
+            placeholder={t('Network on SPY')}
             onChange={(e) => setTitle(e.target.value)}
             disabled={!isEditable}
           />
         </Field>
         <Field
-          label="Ticker"
+          label={t('Ticker')}
           htmlFor="tf-ticker"
           help={
             availableTickers.length
-              ? 'The network learns the prices of this ticker and trades it.'
-              : 'Your watchlist is empty. Add tickers on the dashboard first.'
+              ? t('The network learns the prices of this ticker and trades it.')
+              : t('Your watchlist is empty. Add tickers on the dashboard first.')
           }
         >
           <select
@@ -137,7 +140,7 @@ const TensorFlowStrategyForm = ({
             onChange={(e) => setSelectedTicker(e.target.value)}
             disabled={!isEditable}
           >
-            <option value="">Pick a ticker</option>
+            <option value="">{t('Pick a ticker')}</option>
             {availableTickers.map((ticker) => (
               <option key={ticker} value={ticker}>
                 {ticker}
@@ -149,11 +152,13 @@ const TensorFlowStrategyForm = ({
 
       <FormSection
         step={2}
-        title="Training"
-        hint="The network learns from hourly prices of its ticker in this period. After a change of the ticker or the period it has to be trained again."
+        title={t('Training')}
+        hint={t(
+          'The network learns from hourly prices of its ticker in this period. After a change of the ticker or the period it has to be trained again.'
+        )}
       >
         <div className="form-grid form-grid--3">
-          <Field label="From" htmlFor="tf-from">
+          <Field label={t('From')} htmlFor="tf-from">
             <input
               id="tf-from"
               type="date"
@@ -162,7 +167,7 @@ const TensorFlowStrategyForm = ({
               disabled={!isEditable}
             />
           </Field>
-          <Field label="To" htmlFor="tf-to">
+          <Field label={t('To')} htmlFor="tf-to">
             <input
               id="tf-to"
               type="date"
@@ -176,10 +181,12 @@ const TensorFlowStrategyForm = ({
         {strategy && (
           <div className="model-state">
             {strategy.last_trained_at ? (
-              <StatusDot tone="positive">Trained {dateTime(strategy.last_trained_at)}</StatusDot>
+              <StatusDot tone="positive">
+                {t('Trained {date}', { date: dateTime(strategy.last_trained_at) })}
+              </StatusDot>
             ) : (
               <StatusDot>
-                {isTraining ? 'Training takes a minute or two' : 'Not trained yet'}
+                {isTraining ? t('Training takes a minute or two') : t('Not trained yet')}
               </StatusDot>
             )}
             <div className="model-state__actions">
@@ -190,7 +197,7 @@ const TensorFlowStrategyForm = ({
                   onClick={() => onDeleteModel(strategy.id)}
                   disabled={!isEditable || isTraining}
                 >
-                  Delete network
+                  {t('Delete network')}
                 </button>
               )}
               <button
@@ -200,20 +207,20 @@ const TensorFlowStrategyForm = ({
                 disabled={!isEditable || isTraining}
               >
                 {isTraining
-                  ? 'Training…'
+                  ? t('Training…')
                   : strategy.last_trained_at
-                    ? 'Train again'
-                    : 'Train network'}
+                    ? t('Train again')
+                    : t('Train network')}
               </button>
             </div>
           </div>
         )}
         {!strategy && (
-          <p className="field__help">Create the strategy first, then train its network.</p>
+          <p className="field__help">{t('Create the strategy first, then train its network.')}</p>
         )}
       </FormSection>
 
-      <FormSection step={3} title="Order size and automation">
+      <FormSection step={3} title={t('Order size and automation')}>
         <div className="form-grid form-grid--3">
           <OrderSize
             id="tf-size"
@@ -223,7 +230,7 @@ const TensorFlowStrategyForm = ({
             onSizeBy={setSizeBy}
             disabled={!isEditable}
           />
-          <Field label="Mode" htmlFor="tf-mode">
+          <Field label={t('Mode')} htmlFor="tf-mode">
             <select
               id="tf-mode"
               value={automationMode}

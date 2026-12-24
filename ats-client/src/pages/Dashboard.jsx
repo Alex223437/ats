@@ -4,6 +4,7 @@ import AsideDashboard from '../components/AsideComponent/AsideDashboard';
 import DashboardOverview from '../components/DashboardOverview/DashboardOverview';
 import PageHeader from '@/components/ui/PageHeader';
 import { fetchUserStocks } from '@/services/stockService';
+import { t } from '@/i18n';
 
 const Dashboard = () => {
   const [stocks, setStocks] = useState([]);
@@ -17,7 +18,7 @@ const Dashboard = () => {
         setStocks(userStocks);
         if (userStocks.length > 0) setSelectedStock(userStocks[0]);
       } catch {
-        toast.error('Could not load your watchlist, open the page again');
+        toast.error(t('Could not load your watchlist, open the page again'));
       } finally {
         setLoadingStocks(false);
       }
@@ -28,8 +29,10 @@ const Dashboard = () => {
   return (
     <div className="page">
       <PageHeader
-        title="Dashboard"
-        description="Your watchlist, the signals of running strategies and your broker account in one place."
+        title={t('Dashboard')}
+        description={t(
+          'Your watchlist, the signals of running strategies and your broker account in one place.'
+        )}
       />
       <DashboardOverview
         selectedStock={selectedStock}

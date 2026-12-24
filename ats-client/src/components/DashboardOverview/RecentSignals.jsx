@@ -6,9 +6,10 @@ import SignalMark from '@/components/ui/SignalMark';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import TelephoneIcon from '@/assets/svg/telephone.svg?react';
 import { dateTime } from '@/utils/format';
+import { t } from '@/i18n';
 
 const PAGE_SIZE = 5;
-const TITLE = 'Recent signals';
+const TITLE = t('Recent signals');
 
 const RecentSignals = ({ signals = [], loading }) => {
   const [page, setPage] = useState(1);
@@ -25,8 +26,8 @@ const RecentSignals = ({ signals = [], loading }) => {
   if (items.length === 0) {
     return (
       <Card title={TITLE}>
-        <EmptyState doodle={TelephoneIcon} title="No signals yet" compact>
-          When the rules of a running strategy are met, its signal shows up here.
+        <EmptyState doodle={TelephoneIcon} title={t('No signals yet')} compact>
+          {t('When the rules of a running strategy are met, its signal shows up here.')}
         </EmptyState>
       </Card>
     );
@@ -41,15 +42,13 @@ const RecentSignals = ({ signals = [], loading }) => {
       actions={
         pages > 1 && (
           <div className="pager">
-            <span className="pager__text num">
-              {page} of {pages}
-            </span>
+            <span className="pager__text num">{t('{page} of {pages}', { page, pages })}</span>
             <button
               type="button"
               className="icon-btn"
               onClick={() => setPage((p) => p - 1)}
               disabled={page === 1}
-              aria-label="Newer signals"
+              aria-label={t('Newer signals')}
             >
               <ChevronLeft aria-hidden="true" />
             </button>
@@ -58,7 +57,7 @@ const RecentSignals = ({ signals = [], loading }) => {
               className="icon-btn"
               onClick={() => setPage((p) => p + 1)}
               disabled={page === pages}
-              aria-label="Older signals"
+              aria-label={t('Older signals')}
             >
               <ChevronRight aria-hidden="true" />
             </button>
@@ -70,10 +69,10 @@ const RecentSignals = ({ signals = [], loading }) => {
         <table className="table">
           <thead>
             <tr>
-              <th>Time</th>
-              <th>Ticker</th>
-              <th>Signal</th>
-              <th>Strategy</th>
+              <th>{t('Time')}</th>
+              <th>{t('Ticker')}</th>
+              <th>{t('Signal')}</th>
+              <th>{t('Strategy')}</th>
             </tr>
           </thead>
           <tbody>

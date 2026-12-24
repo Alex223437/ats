@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '@/services/apiService';
 import { useBrokerApi } from './useBrokerApi';
+import { t } from '@/i18n';
 
 /** The answer to a GET request; null while loading and when it failed. */
 const useAnswer = (url, ...reasons) => {
@@ -36,7 +37,10 @@ const useDashboardApi = (selectedStock, stocks) => {
     checkBroker()
       .then(setBrokerInfo)
       .catch(() =>
-        setBrokerInfo({ connected: false, error: 'Could not check the account, try again later.' })
+        setBrokerInfo({
+          connected: false,
+          error: t('Could not check the account, try again later.'),
+        })
       )
       .finally(() => setLoadingBroker(false));
   }, [checkBroker]);

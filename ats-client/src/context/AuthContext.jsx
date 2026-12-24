@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api, { onSessionEnd } from '../services/apiService';
+import { t } from '@/i18n';
 
 const REFRESH_EVERY = 5 * 60 * 1000;
 const RETRY_EVERY = 10 * 1000;
@@ -32,7 +33,7 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     onSessionEnd(() => {
-      if (loggedIn.current) toast('Your session has ended, log in again', { id: 'session-end' });
+      if (loggedIn.current) toast(t('Your session has ended, log in again'), { id: 'session-end' });
       setUser(null);
     });
     loadUser();

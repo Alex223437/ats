@@ -6,6 +6,8 @@ import Field from '@/components/ui/Field';
 import CloudIcon from '@/assets/svg/cloud.svg?react';
 import AuthLayout from '../AuthLayout';
 import PasswordInput from '../PasswordInput';
+import { t } from '@/i18n';
+import T from '@/i18n/T';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -25,17 +27,17 @@ const Login = () => {
     } catch (err) {
       setError(
         err?.response?.status === 401
-          ? 'Wrong email, username or password.'
-          : 'Could not reach the server, try again in a minute.'
+          ? t('Wrong email, username or password.')
+          : t('Could not reach the server, try again in a minute.')
       );
     }
   };
 
   return (
     <AuthLayout doodle={CloudIcon}>
-      <h1 className="auth__title">Log in</h1>
+      <h1 className="auth__title">{t('Log in')}</h1>
       <form onSubmit={handleLogin} className="auth__fields">
-        <Field label="Email or username" htmlFor="login-email">
+        <Field label={t('Email or username')} htmlFor="login-email">
           <input
             id="login-email"
             type="text"
@@ -45,7 +47,7 @@ const Login = () => {
             required
           />
         </Field>
-        <Field label="Password" htmlFor="login-password">
+        <Field label={t('Password')} htmlFor="login-password">
           <PasswordInput
             id="login-password"
             autoComplete="current-password"
@@ -55,14 +57,18 @@ const Login = () => {
         </Field>
         {error && <p className="auth__error">{error}</p>}
         <button type="submit" className="btn btn--primary btn--block" disabled={loading}>
-          {loading ? 'Logging in…' : 'Log in'}
+          {loading ? t('Logging in…') : t('Log in')}
         </button>
       </form>
       <p className="auth__switch">
-        No account yet?{' '}
-        <Link to="/register" className="link">
-          Create one
-        </Link>
+        <T
+          text="No account yet? {link}"
+          link={
+            <Link to="/register" className="link">
+              {t('Create one|account')}
+            </Link>
+          }
+        />
       </p>
     </AuthLayout>
   );

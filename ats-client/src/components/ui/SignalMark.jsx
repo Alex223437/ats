@@ -1,9 +1,10 @@
+import { t } from '@/i18n';
 import './ui.scss';
 
 const MARKS = {
-  buy: { label: 'Buy', shape: 'M4 1 7.5 7h-7z' },
-  sell: { label: 'Sell', shape: 'M4 7 .5 1h7z' },
-  hold: { label: 'Hold', shape: 'M1 3.25h6v1.5H1z' },
+  buy: { label: t('Buy'), shape: 'M4 1 7.5 7h-7z' },
+  sell: { label: t('Sell'), shape: 'M4 7 .5 1h7z' },
+  hold: { label: t('Hold'), shape: 'M1 3.25h6v1.5H1z' },
 };
 
 /** Direction of a signal or an order side: a triangle and a word, the same in every table. */

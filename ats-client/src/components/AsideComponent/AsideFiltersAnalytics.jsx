@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import useStrategiesAndTickers from '@/hooks/useStrategiesAndTickers';
 import Field from '@/components/ui/Field';
+import { t } from '@/i18n';
 
 const EMPTY = { strategyId: '', ticker: '', startDate: '', endDate: '' };
 
@@ -32,10 +33,10 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
   const chosen = Object.values(values).some(Boolean);
 
   return (
-    <form className="card filters" onSubmit={handleSubmit} aria-label="Filters">
-      <Field label="Strategy" htmlFor="filter-strategy" className="filters__strategy">
+    <form className="card filters" onSubmit={handleSubmit} aria-label={t('Filters')}>
+      <Field label={t('Strategy')} htmlFor="filter-strategy" className="filters__strategy">
         <select id="filter-strategy" value={values.strategyId} onChange={change('strategyId')}>
-          <option value="">All strategies</option>
+          <option value="">{t('All strategies')}</option>
           {strategies.map((s) => (
             <option key={s.id} value={s.id}>
               {s.title}
@@ -43,9 +44,9 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
           ))}
         </select>
       </Field>
-      <Field label="Ticker" htmlFor="filter-ticker" className="filters__ticker">
+      <Field label={t('Ticker')} htmlFor="filter-ticker" className="filters__ticker">
         <select id="filter-ticker" value={values.ticker} onChange={change('ticker')}>
-          <option value="">All tickers</option>
+          <option value="">{t('All tickers')}</option>
           {tickers.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -53,7 +54,7 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
           ))}
         </select>
       </Field>
-      <Field label="From" htmlFor="filter-from">
+      <Field label={t('From')} htmlFor="filter-from">
         <input
           id="filter-from"
           type="date"
@@ -61,12 +62,12 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
           onChange={change('startDate')}
         />
       </Field>
-      <Field label="To" htmlFor="filter-to">
+      <Field label={t('To')} htmlFor="filter-to">
         <input id="filter-to" type="date" value={values.endDate} onChange={change('endDate')} />
       </Field>
       <div className="filters__actions">
         <button type="submit" className="btn btn--secondary" disabled={!chosen && !applied}>
-          Apply
+          {t('Apply')}
         </button>
         <button
           type="button"
@@ -74,7 +75,7 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
           onClick={reset}
           disabled={!chosen && !applied}
         >
-          Reset
+          {t('Reset')}
         </button>
       </div>
     </form>

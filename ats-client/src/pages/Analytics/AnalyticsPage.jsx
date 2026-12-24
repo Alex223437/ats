@@ -7,6 +7,7 @@ import EquityCurveChart from '../../components/AnalyticsComponent/EquityCurveCha
 import PnLByTickerChart from '../../components/AnalyticsComponent/PnlByTickerChart';
 import TradesTable from '../../components/AnalyticsComponent/TradesTable';
 import PageHeader from '@/components/ui/PageHeader';
+import { t } from '@/i18n';
 import './AnalyticsPage.scss';
 
 const AnalyticsPage = () => {
@@ -22,7 +23,7 @@ const AnalyticsPage = () => {
     api
       .get('/analytics', { params: filters })
       .then(({ data }) => current && setResult(data))
-      .catch(() => current && toast.error('Could not load the results, try again'))
+      .catch(() => current && toast.error(t('Could not load the results, try again')))
       .finally(() => current && setLoading(false));
     return () => {
       current = false;
@@ -34,8 +35,10 @@ const AnalyticsPage = () => {
   return (
     <div className="page">
       <PageHeader
-        title="Analytics"
-        description="What your strategies earned, as a whole or for one strategy, ticker or period."
+        title={t('Analytics')}
+        description={t(
+          'What your strategies earned, as a whole or for one strategy, ticker or period.'
+        )}
       />
       <div className="analytics">
         <AsideFiltersAnalytics onApply={setFilters} applied={filtered} />

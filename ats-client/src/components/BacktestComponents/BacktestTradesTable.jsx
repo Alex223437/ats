@@ -4,12 +4,13 @@ import EmptyState from '@/components/ui/EmptyState';
 import Segmented from '@/components/ui/Segmented';
 import CircleIcon from '@/assets/svg/circle.svg?react';
 import { date, dateTime, label, money, number, ratioPercent, tone } from '@/utils/format';
+import { plural, t } from '@/i18n';
 
 const EXITS = {
-  signal: 'Sell signal',
-  stop_loss: 'Stop loss',
-  take_profit: 'Take profit',
-  end_of_data: 'End of the period',
+  signal: t('Sell signal'),
+  stop_loss: t('Stop loss'),
+  take_profit: t('Take profit'),
+  end_of_data: t('End of the period'),
 };
 
 /** Every round trip of one strategy, the newest first. */
@@ -22,14 +23,18 @@ export default function BacktestTradesTable({ strategies }) {
   const trades = [...strategy.trades].reverse();
   const when = strategy.timeframe === '1D' ? date : dateTime;
   const total = strategy.metrics.trades;
-  const shown = trades.length < total ? `, the last ${trades.length} shown` : '';
+  const count = plural(total, '{n} round trip', '{n} round trips');
+  const subtitle =
+    trades.length < total
+      ? t('{count}, the last {shown} shown', { count, shown: number(trades.length, 0) })
+      : count;
   return (
-    <Card title="Trades" subtitle={total ? `${number(total, 0)} round trips${shown}` : undefined}>
+    <Card title={t('Trades')} subtitle={total ? subtitle : undefined}>
       {tested.length > 1 && (
         <div className="bt-trades__choice">
           <Segmented
             size="sm"
-            label="Strategy"
+            label={t('Strategy')}
             options={tested.map((s) => ({ value: s.id, label: s.title }))}
             value={strategy.id}
             onChange={setChosen}
@@ -37,21 +42,21 @@ export default function BacktestTradesTable({ strategies }) {
         </div>
       )}
       {!trades.length ? (
-        <EmptyState doodle={CircleIcon} title="No trades" compact>
-          The rules never matched in this period. Try a longer period or other rules.
+        <EmptyState doodle={CircleIcon} title={t('No trades')} compact>
+          {t('The rules never matched in this period. Try a longer period or other rules.')}
         </EmptyState>
       ) : (
         <div className="table-scroll bt-trades">
           <table className="table">
             <thead>
               <tr>
-                <th>Position</th>
-                <th>Opened</th>
-                <th className="num">Entry price</th>
-                <th>Closed</th>
-                <th className="num">Exit price</th>
-                <th>Closed by</th>
-                <th className="num">Return</th>
+                <th>{t('Position')}</th>
+                <th>{t('Opened')}</th>
+                <th className="num">{t('Entry price')}</th>
+                <th>{t('Closed')}</th>
+                <th className="num">{t('Exit price')}</th>
+                <th>{t('Closed by')}</th>
+                <th className="num">{t('Return')}</th>
               </tr>
             </thead>
             <tbody>
@@ -64,7 +69,7 @@ export default function BacktestTradesTable({ strategies }) {
                   <td className="num">{money(t.exit_price)}</td>
                   <td className="secondary">
                     {t.exit_reason === 'signal' && t.side === 'short'
-                      ? 'Buy signal'
+                      ? t('Buy signal')
                       : EXITS[t.exit_reason]}
                   </td>
                   <td className={`num ${tone(t.return)}`}>

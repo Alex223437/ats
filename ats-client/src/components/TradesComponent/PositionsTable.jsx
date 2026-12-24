@@ -4,26 +4,27 @@ import EmptyState from '@/components/ui/EmptyState';
 import ConfirmModal from '@/components/ModalComponent/ConfirmModal';
 import FlowerIcon from '@/assets/svg/flower.svg?react';
 import { money, ratioPercent, shares, signedMoney, tone } from '@/utils/format';
+import { t } from '@/i18n';
 
 const PositionsTable = ({ positions, onClose }) => {
   const [closing, setClosing] = useState(null);
 
   return (
-    <Card title="Positions" subtitle="What you hold now, valued at the last price">
+    <Card title={t('Positions')} subtitle={t('What you hold now, valued at the last price')}>
       {positions.length > 0 ? (
         <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
-                <th>Ticker</th>
-                <th className="num">Shares</th>
-                <th className="num">Avg cost</th>
-                <th className="num">Price</th>
-                <th className="num">Value</th>
-                <th className="num">Profit</th>
-                <th className="num">Return</th>
+                <th>{t('Ticker')}</th>
+                <th className="num">{t('Shares')}</th>
+                <th className="num">{t('Avg cost')}</th>
+                <th className="num">{t('Price')}</th>
+                <th className="num">{t('Value')}</th>
+                <th className="num">{t('Profit')}</th>
+                <th className="num">{t('Return')}</th>
                 <th className="actions">
-                  <span className="visually-hidden">Actions</span>
+                  <span className="visually-hidden">{t('Actions')}</span>
                 </th>
               </tr>
             </thead>
@@ -47,7 +48,7 @@ const PositionsTable = ({ positions, onClose }) => {
                       className="btn btn--ghost btn--sm"
                       onClick={() => setClosing(pos)}
                     >
-                      Close
+                      {t('Close|position')}
                     </button>
                   </td>
                 </tr>
@@ -56,20 +57,20 @@ const PositionsTable = ({ positions, onClose }) => {
           </table>
         </div>
       ) : (
-        <EmptyState doodle={FlowerIcon} title="You hold nothing yet" compact>
-          After a buy order fills, the position shows here with its profit or loss.
+        <EmptyState doodle={FlowerIcon} title={t('You hold nothing yet')} compact>
+          {t('After a buy order fills, the position shows here with its profit or loss.')}
         </EmptyState>
       )}
 
       <ConfirmModal
         isOpen={Boolean(closing)}
-        title={`Close the ${closing?.symbol} position?`}
+        title={t('Close the {symbol} position?', { symbol: closing?.symbol })}
         message={
           closing?.qty < 0
-            ? 'The borrowed shares are bought back at market. This cannot be undone.'
-            : 'All shares are sold at market. This cannot be undone.'
+            ? t('The borrowed shares are bought back at market. This cannot be undone.')
+            : t('All shares are sold at market. This cannot be undone.')
         }
-        confirmText={closing?.qty < 0 ? 'Buy back all' : 'Sell all'}
+        confirmText={closing?.qty < 0 ? t('Buy back all') : t('Sell all')}
         onConfirm={async () => {
           const { symbol } = closing;
           setClosing(null);

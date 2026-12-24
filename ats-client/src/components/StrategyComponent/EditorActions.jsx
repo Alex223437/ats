@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ConfirmModal from '@/components/ModalComponent/ConfirmModal';
+import { t } from '@/i18n';
 
 /** Save, and for a saved strategy also delete, which asks first. */
 const EditorActions = ({ strategy, disabled, saving, onDelete }) => {
@@ -13,17 +14,19 @@ const EditorActions = ({ strategy, disabled, saving, onDelete }) => {
           disabled={disabled}
           onClick={() => setConfirming(true)}
         >
-          Delete
+          {t('Delete')}
         </button>
       )}
       <button type="submit" className="btn btn--primary" disabled={disabled || saving}>
-        {saving ? 'Saving…' : strategy ? 'Save changes' : 'Create strategy'}
+        {saving ? t('Saving…') : strategy ? t('Save changes') : t('Create strategy')}
       </button>
       <ConfirmModal
         isOpen={confirming}
-        title={`Delete ${strategy?.title}?`}
-        message="Its settings, signals and results are removed for good. Shares it holds stay in your Alpaca account."
-        confirmText="Delete"
+        title={t('Delete {title}?', { title: strategy?.title })}
+        message={t(
+          'Its settings, signals and results are removed for good. Shares it holds stay in your Alpaca account.'
+        )}
+        confirmText={t('Delete')}
         onConfirm={() => {
           setConfirming(false);
           onDelete(strategy.id);

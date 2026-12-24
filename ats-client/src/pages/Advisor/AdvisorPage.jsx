@@ -11,14 +11,14 @@ import EmptyState from '@/components/ui/EmptyState';
 import CircleIcon from '@/assets/svg/circle.svg?react';
 import CrossIcon from '@/assets/svg/cross.svg?react';
 import { reasonOf } from '@/utils/errors';
-import { ratioPercent, date, tone } from '@/utils/format';
+import { ratioPercent, date, number, tone } from '@/utils/format';
 import { fetchAdvisorInfo, requestAdvice } from '../../services/advisorService';
 import { FALLBACK_PRESETS, PRESETS, presetFields, reasonText, strategyName } from './advisorText';
+import { plural, t } from '@/i18n';
 import './AdvisorPage.scss';
 
-const share = (value) => `${Math.round(value * 100)}%`;
-const chance = (value) =>
-  value === null || value === undefined ? '—' : `${Math.round(value * 100)}%`;
+/** A share or a chance: 0.55 -> 55% */
+const share = (value) => ratioPercent(value, { digits: 0 });
 
 /** How much loss the user can bear, and for how long. */
 const ProfileForm = ({ presets, onSubmit, running }) => {
@@ -49,21 +49,23 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
     <Card
       as="form"
       className="side-form split__side--sticky"
-      title="Your risk"
+      title={t('Your risk')}
       onSubmit={handleSubmit}
     >
       <div className="side-form__fields">
         <Segmented
-          label="Risk profile"
+          label={t('Risk profile')}
           options={PRESETS}
           value={preset}
           onChange={choosePreset}
           block
         />
         <Field
-          label="Largest fall you can bear"
+          label={t('Largest fall you can bear')}
           htmlFor="advisor-drawdown"
-          hint="From a peak of your capital to the following low. The advisor keeps the expected worst fall within this limit."
+          hint={t(
+            'From a peak of your capital to the following low. The advisor keeps the expected worst fall within this limit.'
+          )}
         >
           <div className="input-unit">
             <input
@@ -79,7 +81,7 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
             <span className="input-unit__text">%</span>
           </div>
         </Field>
-        <Field label="Invested for" htmlFor="advisor-horizon">
+        <Field label={t('Invested for')} htmlFor="advisor-horizon">
           <div className="input-unit">
             <input
               id="advisor-horizon"
@@ -91,13 +93,15 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
               value={fields.horizon}
               onChange={change('horizon')}
             />
-            <span className="input-unit__text">years</span>
+            <span className="input-unit__text">
+              {plural(Number(fields.horizon), 'year', 'years')}
+            </span>
           </div>
         </Field>
         <Field
-          label="How sure"
+          label={t('How sure')}
           htmlFor="advisor-confidence"
-          hint="On how many of the simulated futures the fall has to stay within your limit."
+          hint={t('On how many of the simulated futures the fall has to stay within your limit.')}
         >
           <div className="input-unit">
             <input
@@ -114,9 +118,9 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
           </div>
         </Field>
         <Field
-          label="Yearly volatility at most"
+          label={t('Yearly volatility at most')}
           htmlFor="advisor-volatility"
-          hint="How much the capital may swing in a year. Leave it empty for no limit."
+          hint={t('How much the capital may swing in a year. Leave it empty for no limit.')}
         >
           <div className="input-unit">
             <input
@@ -125,7 +129,7 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
               min="1"
               max="100"
               step="1"
-              placeholder="No limit"
+              placeholder={t('No limit')}
               value={fields.maxVolatility}
               onChange={change('maxVolatility')}
             />
@@ -139,7 +143,7 @@ const ProfileForm = ({ presets, onSubmit, running }) => {
         disabled={running}
       >
         <Compass aria-hidden="true" />
-        {running ? 'Simulating…' : 'Recommend'}
+        {running ? t('Simulating…') : t('Recommend')}
       </button>
     </Card>
   );
@@ -151,17 +155,21 @@ const Recommendation = ({ result }) => {
   const years = result.profile.horizon_years;
   const limit = share(result.profile.max_drawdown);
   return (
-    <Card title="Recommendation">
+    <Card title={t('Recommendation')}>
       <p className="lead">
         {r.strategy === 'cash' ? (
-          'Keep the money in cash'
+          t('Keep the money in cash')
         ) : (
           <>
             {strategyName(r.strategy)}
             <span className="advice__share">
               {' '}
-              with {share(r.allocation)} of your capital
-              {r.allocation < 1 && `, ${share(1 - r.allocation)} in cash`}
+              {r.allocation < 1
+                ? t('with {share} of your capital, {rest} in cash', {
+                    share: share(r.allocation),
+                    rest: share(1 - r.allocation),
+                  })
+                : t('with {share} of your capital', { share: share(r.allocation) })}
             </span>
           </>
         )}
@@ -170,26 +178,24 @@ const Recommendation = ({ result }) => {
       {pick && (
         <dl className="advice__stats">
           <div>
-            <dt>
-              Median after {years} {years === 1 ? 'year' : 'years'}
-            </dt>
+            <dt>{plural(years, 'Median after {n} year', 'Median after {n} years')}</dt>
             <dd className={tone(pick.horizon_return.median)}>
               {ratioPercent(pick.horizon_return.median, { digits: 1, signed: true })}
             </dd>
           </div>
           <div>
-            <dt>Bad case, 1 in 20</dt>
+            <dt>{t('Bad case, 1 in 20')}</dt>
             <dd className={tone(pick.horizon_return.p05)}>
               {ratioPercent(pick.horizon_return.p05, { digits: 1, signed: true })}
             </dd>
           </div>
           <div>
-            <dt>Chance of a loss</dt>
-            <dd>{chance(pick.probability_of_loss)}</dd>
+            <dt>{t('Chance of a loss')}</dt>
+            <dd>{share(pick.probability_of_loss)}</dd>
           </div>
           <div>
-            <dt>Chance of a fall over {limit}</dt>
-            <dd>{chance(pick.drawdown.probability_beyond_limit)}</dd>
+            <dt>{t('Chance of a fall over {limit}', { limit })}</dt>
+            <dd>{share(pick.drawdown.probability_beyond_limit)}</dd>
           </div>
         </dl>
       )}
@@ -198,25 +204,27 @@ const Recommendation = ({ result }) => {
 };
 
 const COLUMNS = [
-  ['Share', 'The part of your capital in the strategy, the rest stays in cash.'],
-  ['Median', 'Half of the simulated futures end above this result, half below.'],
-  ['Bad case', 'Only 1 in 20 simulated futures ends below this result.'],
-  ['Loss', 'Chance of ending with less money than you started with.'],
-  ['Fall over limit', 'Chance that the capital falls further than you can bear on the way.'],
-  ['Best', 'On how many futures it ends above all the other strategies.'],
-  ['Beats holding', 'On how many futures it ends above simply holding the market.'],
+  [t('Share'), t('The part of your capital in the strategy, the rest stays in cash.')],
+  [t('Median'), t('Half of the simulated futures end above this result, half below.')],
+  [t('Bad case'), t('Only 1 in 20 simulated futures ends below this result.')],
+  [t('Loss'), t('Chance of ending with less money than you started with.')],
+  [t('Fall over limit'), t('Chance that the capital falls further than you can bear on the way.')],
+  [t('Best'), t('On how many futures it ends above all the other strategies.')],
+  [t('Beats holding'), t('On how many futures it ends above simply holding the market.')],
 ];
 
 const Candidates = ({ result }) => (
   <Card
-    title="All strategies"
-    subtitle="Each with the largest share of capital that keeps within your limit, the rest in cash"
+    title={t('All strategies')}
+    subtitle={t(
+      'Each with the largest share of capital that keeps within your limit, the rest in cash'
+    )}
   >
     <div className="table-scroll">
       <table className="table table--wide candidates">
         <thead>
           <tr>
-            <th>Strategy</th>
+            <th>{t('Strategy')}</th>
             {COLUMNS.map(([title, hint]) => (
               <th className="num" key={title}>
                 <ColumnTitle hint={hint}>{title}</ColumnTitle>
@@ -238,23 +246,25 @@ const Candidates = ({ result }) => (
               <td className={`num ${tone(c.horizon_return.p05)}`}>
                 {ratioPercent(c.horizon_return.p05, { digits: 1, signed: true })}
               </td>
-              <td className="num">{chance(c.probability_of_loss)}</td>
-              <td className="num">{chance(c.drawdown.probability_beyond_limit)}</td>
-              <td className="num">{chance(c.best_on_paths)}</td>
-              <td className="num">
-                {c.beats_benchmark === null ? '—' : chance(c.beats_benchmark)}
-              </td>
+              <td className="num">{share(c.probability_of_loss)}</td>
+              <td className="num">{share(c.drawdown.probability_beyond_limit)}</td>
+              <td className="num">{share(c.best_on_paths)}</td>
+              <td className="num">{c.beats_benchmark === null ? '—' : share(c.beats_benchmark)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
     <p className="note">
-      {result.method.reps.toLocaleString('en-US')} simulated futures of{' '}
-      {result.profile.horizon_years} years, resampled in blocks of about a month from the days{' '}
-      {date(result.source.evaluation.first)} to {date(result.source.evaluation.last)}. On those days
-      every strategy traded only with models trained before (walk-forward). Past results do not
-      promise future ones; this is not investment advice.
+      {t(
+        '{count} simulated futures of {length}, resampled in blocks of about a month from the days {first} to {last}. On those days every strategy traded only with models trained before (walk-forward). Past results do not promise future ones; this is not investment advice.',
+        {
+          count: number(result.method.reps, 0),
+          length: plural(result.profile.horizon_years, '{n} year', '{n} years'),
+          first: date(result.source.evaluation.first),
+          last: date(result.source.evaluation.last),
+        }
+      )}
     </p>
   </Card>
 );
@@ -268,7 +278,7 @@ const AdvisorPage = () => {
   useEffect(() => {
     fetchAdvisorInfo()
       .then(setInfo)
-      .catch((err) => setUnavailable(reasonOf(err, 'The advisor is not available right now.')));
+      .catch((err) => setUnavailable(reasonOf(err, t('The advisor is not available right now.'))));
   }, []);
 
   const handleSubmit = async (profile) => {
@@ -276,7 +286,7 @@ const AdvisorPage = () => {
     try {
       setResult(await requestAdvice(profile));
     } catch (err) {
-      toast.error(reasonOf(err, 'The advisor could not answer, try other limits'));
+      toast.error(reasonOf(err, t('The advisor could not answer, try other limits')));
     } finally {
       setRunning(false);
     }
@@ -285,20 +295,23 @@ const AdvisorPage = () => {
   return (
     <div className="page">
       <PageHeader
-        title="Strategy advisor"
-        description="Say how much loss you can bear and for how long. The advisor checks which strategy, and which share of your capital, fits that limit on years the strategies had never seen."
+        title={t('Strategy advisor')}
+        description={t(
+          'Say how much loss you can bear and for how long. The advisor checks which strategy, and which share of your capital, fits that limit on years the strategies had never seen.'
+        )}
       >
         {!unavailable && (
           <Link to="/advisor/evidence" className="btn btn--secondary">
-            See the evidence
+            {t('See the evidence')}
           </Link>
         )}
       </PageHeader>
       {unavailable ? (
         <Card>
-          <EmptyState doodle={CrossIcon} title="No walk-forward results yet">
-            The advisor works from the walk-forward evaluation of the strategies, which is not on
-            this server yet.
+          <EmptyState doodle={CrossIcon} title={t('No walk-forward results yet')}>
+            {t(
+              'The advisor works from the walk-forward evaluation of the strategies, which is not on this server yet.'
+            )}
           </EmptyState>
         </Card>
       ) : (
@@ -316,9 +329,10 @@ const AdvisorPage = () => {
               </>
             ) : (
               <Card>
-                <EmptyState doodle={CircleIcon} title="No recommendation yet">
-                  Pick a profile or set your own limits, then ask for a recommendation. It takes a
-                  few seconds: the advisor simulates thousands of possible futures.
+                <EmptyState doodle={CircleIcon} title={t('No recommendation yet')}>
+                  {t(
+                    'Pick a profile or set your own limits, then ask for a recommendation. It takes a few seconds: the advisor simulates thousands of possible futures.'
+                  )}
                 </EmptyState>
               </Card>
             )}

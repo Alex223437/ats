@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
 import { dateTime, money } from '@/utils/format';
+import { fromServer, t } from '@/i18n';
 import '@/components/ModalComponent/ConfirmModal.scss';
 import './StrategyLogModal.scss';
 
@@ -30,30 +31,30 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
         <div className="log__head">
           <div>
             <h2 id="log-title" className="modal__title">
-              Signal log
+              {t('Signal log')}
             </h2>
             <p className="card__subtitle">{strategyTitle}</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Close')}>
             <X aria-hidden="true" />
           </button>
         </div>
 
         {logs.length === 0 ? (
-          <p className="secondary">This strategy has not recorded any signal yet.</p>
+          <p className="secondary">{t('This strategy has not recorded any signal yet.')}</p>
         ) : (
           <div className="log__table table-scroll">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Time</th>
-                  <th>Ticker</th>
-                  <th>Signal</th>
-                  <th className="num">Price</th>
-                  <th>Order</th>
-                  <th>What happened</th>
+                  <th>{t('Time')}</th>
+                  <th>{t('Ticker')}</th>
+                  <th>{t('Signal')}</th>
+                  <th className="num">{t('Price')}</th>
+                  <th>{t('Order')}</th>
+                  <th>{t('What happened')}</th>
                   <th className="actions">
-                    <span className="visually-hidden">Details</span>
+                    <span className="visually-hidden">{t('Details')}</span>
                   </th>
                 </tr>
               </thead>
@@ -69,10 +70,10 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
                       <td className="num">{money(log.price)}</td>
                       <td>
                         <StatusDot tone={log.executed ? 'positive' : 'neutral'}>
-                          {log.executed ? 'Sent' : 'None'}
+                          {log.executed ? t('Sent') : t('None')}
                         </StatusDot>
                       </td>
-                      <td className="secondary log__result">{log.result || '—'}</td>
+                      <td className="secondary log__result">{fromServer(log.result) || '—'}</td>
                       <td className="actions">
                         <button
                           type="button"
@@ -80,7 +81,7 @@ const StrategyLogModal = ({ isOpen, onClose, logs = [], strategyTitle }) => {
                           aria-expanded={expandedId === log.id}
                           onClick={() => setExpandedId(expandedId === log.id ? null : log.id)}
                         >
-                          {expandedId === log.id ? 'Hide' : 'Values'}
+                          {expandedId === log.id ? t('Hide') : t('Values')}
                         </button>
                       </td>
                     </tr>

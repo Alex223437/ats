@@ -1,23 +1,26 @@
 // Plain-language names and explanations of the advisor's results.
 
+import { t } from '@/i18n';
+import { ratioPercent } from '@/utils/format';
+
 const NAMES = {
-  buy_and_hold: 'Buy and hold',
-  sma_50_200: 'SMA 50/200 crossover',
-  tsmom_252: '12-month momentum',
-  rsi_14_30_70: 'RSI 30/70 reversion',
-  'logreg walk-forward': 'Logistic regression',
-  'gboost walk-forward': 'Gradient boosting',
-  'cnn_lstm walk-forward': 'CNN-LSTM network',
-  cash: 'Cash',
+  buy_and_hold: t('Buy and hold'),
+  sma_50_200: t('SMA 50/200 crossover'),
+  tsmom_252: t('12-month momentum'),
+  rsi_14_30_70: t('RSI 30/70 reversion'),
+  'logreg walk-forward': t('Logistic regression'),
+  'gboost walk-forward': t('Gradient boosting'),
+  'cnn_lstm walk-forward': t('CNN-LSTM network'),
+  cash: t('Cash'),
 };
 
 export const strategyName = (name) => NAMES[name] || name;
 
 export const PRESETS = [
-  { value: 'conservative', label: 'Careful' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'aggressive', label: 'Bold' },
-  { value: 'custom', label: 'Custom' },
+  { value: 'conservative', label: t('Careful') },
+  { value: 'balanced', label: t('Balanced') },
+  { value: 'aggressive', label: t('Bold') },
+  { value: 'custom', label: t('Custom') },
 ];
 
 /** The fields of a preset, in the units of the form (percent, years). */
@@ -34,22 +37,30 @@ export const FALLBACK_PRESETS = {
   aggressive: { max_drawdown: 0.35, horizon_years: 5, confidence: 0.8, max_volatility: null },
 };
 
-const pct = (value) => `${Math.round(value * 100)}%`;
+const pct = (value) => ratioPercent(value, { digits: 0 });
 
 /** Why the advisor recommends what it does. */
 export const reasonText = (recommendation) => {
   const { reason, alternative, edge_over_benchmark: edge } = recommendation;
   switch (reason) {
     case 'best':
-      return `It has the best median outcome and ends above buy and hold on ${pct(edge)} of the simulated paths.`;
+      return t(
+        'It has the best median outcome and ends above buy and hold on {share} of the simulated paths.',
+        { share: pct(edge) }
+      );
     case 'benchmark_best':
-      return 'Buy and hold itself has the best median outcome within your limits.';
+      return t('Buy and hold itself has the best median outcome within your limits.');
     case 'no_reliable_edge':
-      return `${strategyName(alternative)} does better in the median, but ends above buy and hold on only ${pct(edge)} of the simulated paths. That is not reliable enough to take on a model instead of simply holding the market.`;
+      return t(
+        '{strategy} does better in the median, but ends above buy and hold on only {share} of the simulated paths. That is not reliable enough to take on a model instead of simply holding the market.',
+        { strategy: strategyName(alternative), share: pct(edge) }
+      );
     case 'nothing_fits':
-      return 'No strategy keeps within your drawdown limit, not even with 5% of the capital. Keep the money in cash or accept a larger drawdown.';
+      return t(
+        'No strategy keeps within your drawdown limit, not even with 5% of the capital. Keep the money in cash or accept a larger drawdown.'
+      );
     case 'no_gain':
-      return 'No strategy gains in the median within your limits, so cash is the better choice.';
+      return t('No strategy gains in the median within your limits, so cash is the better choice.');
     default:
       return '';
   }
