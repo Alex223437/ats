@@ -11,10 +11,6 @@ from pathlib import Path
 
 import pytest
 
-from services.automation_service import _sent, _why_nothing
-from services.orders import STOP_LOSS, TAKE_PROFIT, Position
-from services.signals import Signal
-
 SERVER = Path(__file__).resolve().parents[2]
 CZECH = SERVER.parent / "ats-client" / "src" / "i18n" / "cs.server.json"
 
@@ -88,18 +84,30 @@ def test_every_text_has_a_translation():
     assert not missing
 
 
+@pytest.fixture
+def automation(make_session):
+    """The service that puts sentences together from parts."""
+    from services import automation_service
+
+    return automation_service
+
+
 @pytest.mark.parametrize("side", ["buy", "sell"])
 @pytest.mark.parametrize("size", [{"notional": "500.00"}, {"qty": "1"}, {"qty": "0.5"}])
-def test_an_order_in_words(side, size):
-    order = _sent({"side": side, **size})
-    assert translated(order)
+def test_an_order_in_words(automation, side, size):
+    from services.orders import STOP_LOSS, TAKE_PROFIT
+
+    assert translated(automation._sent({"side": side, **size}))
+    assert translated(f"Order sent: {side}.")
     for reason in (STOP_LOSS, TAKE_PROFIT):  # "Stop loss. Order sent: …", sentence by sentence
         assert translated(f"{reason.capitalize()}.")
-    assert translated(f"Order sent: {side}.")
 
 
 @pytest.mark.parametrize("action", ["buy", "sell"])
 @pytest.mark.parametrize("quantity", [-3.0, 0.0, 1.0, 2.5])
-def test_why_a_signal_led_to_nothing(action, quantity):
+def test_why_a_signal_led_to_nothing(automation, action, quantity):
+    from services.orders import Position
+    from services.signals import Signal
+
     signal = Signal(action, "2026-12-24T15:00:00", "2026-12-24T15:00:00", {})
-    assert translated(_why_nothing(signal, Position(quantity, 100.0)))
+    assert translated(automation._why_nothing(signal, Position(quantity, 100.0)))

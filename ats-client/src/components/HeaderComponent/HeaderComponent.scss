@@ -182,3 +182,10 @@
     padding-inline: 4px;
   }
 }
+
+/* On a small phone a guest does not need the link to the page they are on. */
+@media (max-width: 380px) {
+  .topbar__guest .active {
+    display: none;
+  }
+}
