@@ -13,7 +13,7 @@ const HEADERS = [
   ],
   [t('Per year'), t('The same growth as a steady yearly rate.')],
   [
-    t('Deepest fall'),
+    t('Max drawdown'),
     t('The worst drop from a previous high: the loss you would have had to sit through.'),
   ],
   ['Sharpe', t('Return per unit of risk. The fairest single number to compare strategies by.')],

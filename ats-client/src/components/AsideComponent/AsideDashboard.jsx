@@ -45,8 +45,9 @@ const AsideDashboard = ({ stocks, setStocks, selectedStock, setSelectedStock, lo
       toast.error(reasonOf(err, t('Could not remove {ticker}', { ticker })));
       return;
     }
-    setStocks((prev) => prev.filter((t) => t !== ticker));
-    if (selectedStock === ticker) setSelectedStock(stocks.find((t) => t !== ticker) || '');
+    const others = (list) => list.filter((stock) => stock !== ticker);
+    setStocks(others);
+    if (selectedStock === ticker) setSelectedStock(others(stocks)[0] || '');
     toast.success(t('{ticker} removed from your watchlist', { ticker }));
   };
 

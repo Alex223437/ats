@@ -47,9 +47,9 @@ const AsideFiltersAnalytics = ({ onApply, applied }) => {
       <Field label={t('Ticker')} htmlFor="filter-ticker" className="filters__ticker">
         <select id="filter-ticker" value={values.ticker} onChange={change('ticker')}>
           <option value="">{t('All tickers')}</option>
-          {tickers.map((t) => (
-            <option key={t} value={t}>
-              {t}
+          {tickers.map((ticker) => (
+            <option key={ticker} value={ticker}>
+              {ticker}
             </option>
           ))}
         </select>

@@ -315,7 +315,7 @@ const AdvisorPage = () => {
           </EmptyState>
         </Card>
       ) : (
-        <div className="split">
+        <div className="split split--results">
           <ProfileForm
             presets={info?.presets || FALLBACK_PRESETS}
             onSubmit={handleSubmit}

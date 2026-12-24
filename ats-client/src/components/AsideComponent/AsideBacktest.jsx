@@ -110,9 +110,9 @@ const AsideBacktest = ({ onRun, running }) => {
             required
           >
             <option value="">{t('Pick a ticker')}</option>
-            {stockList.map((t) => (
-              <option key={t} value={t}>
-                {t}
+            {stockList.map((stock) => (
+              <option key={stock} value={stock}>
+                {stock}
               </option>
             ))}
           </select>

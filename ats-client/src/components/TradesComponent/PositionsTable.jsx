@@ -17,7 +17,7 @@ const PositionsTable = ({ positions, onClose }) => {
             <thead>
               <tr>
                 <th>{t('Ticker')}</th>
-                <th className="num">{t('Shares')}</th>
+                <th className="num">{t('Shares|quantity')}</th>
                 <th className="num">{t('Avg cost')}</th>
                 <th className="num">{t('Price')}</th>
                 <th className="num">{t('Value')}</th>

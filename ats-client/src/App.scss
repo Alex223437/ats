@@ -74,6 +74,17 @@
   }
 }
 
+/* Results with a wide table need the whole page a little earlier. */
+@media (max-width: 1260px) {
+  .split--results {
+    grid-template-columns: minmax(0, 1fr);
+
+    .split__side--sticky {
+      position: static;
+    }
+  }
+}
+
 @media (max-width: 720px) {
   .page {
     padding: 24px 16px 48px;
