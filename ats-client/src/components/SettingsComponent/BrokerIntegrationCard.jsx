@@ -8,10 +8,11 @@ import StatusDot from '@/components/ui/StatusDot';
 import SkeletonBlock from '@/components/LoadingComponents/SkeletonBlock/SkeletonBlock';
 import { reasonOf } from '@/utils/errors';
 import ConfirmModal from '../ModalComponent/ConfirmModal';
+import { fromServer, t } from '@/i18n';
 
 const ACCOUNTS = {
-  paper: { label: 'Paper', url: 'https://paper-api.alpaca.markets' },
-  live: { label: 'Live', url: 'https://api.alpaca.markets' },
+  paper: { label: t('Paper'), url: 'https://paper-api.alpaca.markets' },
+  live: { label: t('Live'), url: 'https://api.alpaca.markets' },
 };
 
 const BrokerIntegrationCard = () => {
@@ -30,7 +31,7 @@ const BrokerIntegrationCard = () => {
     try {
       setBroker(await checkBroker());
     } catch {
-      setBroker({ connected: false, error: 'Could not check the connection, try again later.' });
+      setBroker({ connected: false, error: t('Could not check the connection, try again later.') });
     }
   }, [checkBroker]);
 
@@ -40,7 +41,8 @@ const BrokerIntegrationCard = () => {
 
   const handleConnect = async (e) => {
     e.preventDefault();
-    if (!apiKey.trim() || !apiSecret.trim()) return toast.error('Enter the key ID and the secret');
+    if (!apiKey.trim() || !apiSecret.trim())
+      return toast.error(t('Enter the key ID and the secret'));
     setBusy(true);
     try {
       await connectBroker({
@@ -48,13 +50,13 @@ const BrokerIntegrationCard = () => {
         api_secret: apiSecret.trim(),
         base_url: ACCOUNTS[account].url,
       });
-      toast.success('Alpaca connected');
+      toast.success(t('Alpaca connected'));
       setApiKey('');
       setApiSecret('');
       setReplacing(false);
       await load();
     } catch (err) {
-      toast.error(reasonOf(err, 'Alpaca was not connected, try again'));
+      toast.error(reasonOf(err, t('Alpaca was not connected, try again')));
     } finally {
       setBusy(false);
     }
@@ -64,11 +66,11 @@ const BrokerIntegrationCard = () => {
     setBusy(true);
     try {
       await disconnectBroker();
-      toast.success('Alpaca disconnected');
+      toast.success(t('Alpaca disconnected'));
       setBroker(null);
       setReplacing(false);
     } catch (err) {
-      toast.error(reasonOf(err, 'Alpaca is still connected, try again'));
+      toast.error(reasonOf(err, t('Alpaca is still connected, try again')));
     } finally {
       setBusy(false);
       setShowModal(false);
@@ -78,7 +80,7 @@ const BrokerIntegrationCard = () => {
   const loading = broker === undefined;
   const connected = Boolean(broker?.connected);
   const showForm = !loading && (!connected || replacing);
-  const status = connected ? 'Connected' : broker ? 'Not working' : 'Not connected';
+  const status = connected ? t('Connected') : broker ? t('Not working') : t('Not connected');
   const tone = connected ? 'positive' : broker ? 'negative' : 'neutral';
 
   const disconnect = (
@@ -88,7 +90,7 @@ const BrokerIntegrationCard = () => {
       onClick={() => setShowModal(true)}
       disabled={busy}
     >
-      Disconnect
+      {t('Disconnect')}
     </button>
   );
 
@@ -104,17 +106,19 @@ const BrokerIntegrationCard = () => {
       {broker && (
         <p className="secondary">
           {!connected
-            ? `${broker.error} Strategies cannot trade until you connect working keys.`
+            ? t('{error} Strategies cannot trade until you connect working keys.', {
+                error: fromServer(broker.error),
+              })
             : broker.paper
-              ? 'This is a paper account: trades use virtual money.'
-              : 'This is a live account: trades use real money.'}
+              ? t('This is a paper account: trades use virtual money.')
+              : t('This is a live account: trades use real money.')}
         </p>
       )}
 
       {connected && !replacing && (
         <div className="settings-actions">
           <button type="button" className="btn btn--secondary" onClick={() => setReplacing(true)}>
-            Replace the keys
+            {t('Replace the keys')}
           </button>
           {disconnect}
         </div>
@@ -123,15 +127,16 @@ const BrokerIntegrationCard = () => {
       {showForm && (
         <>
           <ol className="settings-steps">
-            <li>Sign in at alpaca.markets and open your paper trading account.</li>
+            <li>{t('Sign in at alpaca.markets and open your paper trading account.')}</li>
             <li>
-              Under API keys, generate a key. Copy the key ID and the secret: the secret is shown
-              only once.
+              {t(
+                'Under API keys, generate a key. Copy the key ID and the secret: the secret is shown only once.'
+              )}
             </li>
-            <li>Paste both here and connect. ATS stores them encrypted.</li>
+            <li>{t('Paste both here and connect. ATS stores them encrypted.')}</li>
           </ol>
           <div className="form-grid form-grid--3">
-            <Field label="Key ID" htmlFor="alpaca-key">
+            <Field label={t('Key ID')} htmlFor="alpaca-key">
               <input
                 id="alpaca-key"
                 type="text"
@@ -143,7 +148,7 @@ const BrokerIntegrationCard = () => {
                 disabled={busy}
               />
             </Field>
-            <Field label="Secret" htmlFor="alpaca-secret">
+            <Field label={t('Secret')} htmlFor="alpaca-secret">
               <input
                 id="alpaca-secret"
                 type="password"
@@ -154,16 +159,16 @@ const BrokerIntegrationCard = () => {
               />
             </Field>
             <Field
-              label="Account"
+              label={t('Account')}
               help={
                 account === 'paper'
-                  ? 'Virtual money, nothing real is at risk.'
-                  : 'Real money: your strategies trade with it.'
+                  ? t('Virtual money, nothing real is at risk.')
+                  : t('Real money: your strategies trade with it.')
               }
             >
               <Segmented
                 block
-                label="Account"
+                label={t('Account')}
                 value={account}
                 onChange={setAccount}
                 disabled={busy}
@@ -180,11 +185,11 @@ const BrokerIntegrationCard = () => {
                 onClick={() => setReplacing(false)}
                 disabled={busy}
               >
-                Keep the old ones
+                {t('Keep the old ones')}
               </button>
             )}
             <button type="submit" className="btn btn--primary" disabled={busy}>
-              {busy ? 'Connecting…' : 'Connect Alpaca'}
+              {busy ? t('Connecting…') : t('Connect Alpaca')}
             </button>
           </div>
         </>
@@ -192,10 +197,12 @@ const BrokerIntegrationCard = () => {
 
       <ConfirmModal
         isOpen={showModal}
-        title="Disconnect Alpaca?"
-        message="Strategies stop placing orders until you connect again. Positions at Alpaca stay as they are."
-        confirmText="Disconnect"
-        busyText="Disconnecting…"
+        title={t('Disconnect Alpaca?')}
+        message={t(
+          'Strategies stop placing orders until you connect again. Positions at Alpaca stay as they are.'
+        )}
+        confirmText={t('Disconnect')}
+        busyText={t('Disconnecting…')}
         loading={busy}
         onConfirm={confirmDisconnect}
         onCancel={() => setShowModal(false)}

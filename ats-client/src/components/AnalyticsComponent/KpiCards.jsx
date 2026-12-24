@@ -1,5 +1,6 @@
 import Hint from '@/components/ui/Hint';
 import { money, number, percent, signedMoney, tone } from '@/utils/format';
+import { t } from '@/i18n';
 import './KpiCards.scss';
 
 /** The five figures of a result in one strip, each with a plain explanation. */
@@ -7,32 +8,36 @@ const KpiCards = ({ summary, loading }) => {
   const drawdown = summary?.max_drawdown;
   const cards = [
     {
-      label: 'Total profit',
+      label: t('Total profit'),
       value: signedMoney(summary?.total),
       tone: tone(summary?.total),
-      hint: 'What the closed trades of your strategies earned together. Shares still held do not count yet.',
+      hint: t(
+        'What the closed trades of your strategies earned together. Shares still held do not count yet.'
+      ),
     },
     {
-      label: 'Win rate',
+      label: t('Win rate'),
       value: percent(summary?.win_rate, { digits: 0 }),
-      hint: 'Share of closed trades that ended with a profit.',
+      hint: t('Share of closed trades that ended with a profit.'),
     },
     {
-      label: 'Average trade',
+      label: t('Average trade'),
       value: signedMoney(summary?.average),
       tone: tone(summary?.average),
-      hint: 'The result of one closed trade on average.',
+      hint: t('The result of one closed trade on average.'),
     },
     {
-      label: 'Max drawdown',
+      label: t('Max drawdown'),
       value: money(drawdown ? -drawdown : drawdown),
       tone: drawdown ? 'negative' : '',
-      hint: 'The deepest fall of the total profit from a previous high.',
+      hint: t('The deepest fall of the total profit from a previous high.'),
     },
     {
-      label: 'Sharpe ratio',
+      label: t('Sharpe ratio'),
       value: number(summary?.sharpe, 2),
-      hint: 'The daily result compared with how much it swings, per year. Above 1 is good, above 2 very good, below 0 the strategies lose money. Known after 20 trading days.',
+      hint: t(
+        'The daily result compared with how much it swings, per year. Above 1 is good, above 2 very good, below 0 the strategies lose money. Known after 20 trading days.'
+      ),
     },
   ];
 

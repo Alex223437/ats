@@ -10,8 +10,9 @@ import CrossIcon from '@/assets/svg/cross.svg?react';
 import useBrokerApi from '@/hooks/useBrokerApi';
 import { reasonOf } from '@/utils/errors';
 import { money, signedMoney, tone, label } from '@/utils/format';
+import { fromServer, t } from '@/i18n';
 
-const TITLE = 'Broker account';
+const TITLE = t('Broker account');
 
 const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
   const { disconnectBroker } = useBrokerApi();
@@ -23,9 +24,9 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
     try {
       await disconnectBroker();
       setBrokerInfo(null);
-      toast.success('Alpaca disconnected');
+      toast.success(t('Alpaca disconnected'));
     } catch (err) {
-      toast.error(reasonOf(err, 'Alpaca is still connected, try again'));
+      toast.error(reasonOf(err, t('Alpaca is still connected, try again')));
     } finally {
       setDisconnecting(false);
       setShowModal(false);
@@ -46,15 +47,15 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
       <Card title={TITLE}>
         <EmptyState
           doodle={CrossIcon}
-          title="Alpaca needs your attention"
+          title={t('Alpaca needs your attention')}
           compact
           action={
             <Link to="/settings" className="btn btn--secondary btn--sm">
-              Open settings
+              {t('Open settings')}
             </Link>
           }
         >
-          {broker.error}
+          {fromServer(broker.error)}
         </EmptyState>
       </Card>
     );
@@ -65,15 +66,15 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
       <Card title={TITLE}>
         <EmptyState
           doodle={CrossIcon}
-          title="No broker connected"
+          title={t('No broker connected')}
           compact
           action={
             <Link to="/settings" className="btn btn--secondary btn--sm">
-              Connect Alpaca
+              {t('Connect Alpaca')}
             </Link>
           }
         >
-          Connect your Alpaca paper account to trade and to see your balance here.
+          {t('Connect your Alpaca paper account to trade and to see your balance here.')}
         </EmptyState>
       </Card>
     );
@@ -81,10 +82,10 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
 
   const active = broker.account_status === 'ACTIVE';
   const rows = [
-    ['Cash', money(broker.cash)],
-    ['Buying power', money(broker.buying_power)],
-    ["Today's profit", signedMoney(broker.today_pnl), tone(broker.today_pnl)],
-    ['Total profit', signedMoney(broker.total_pnl), tone(broker.total_pnl)],
+    [t('Cash'), money(broker.cash)],
+    [t('Buying power'), money(broker.buying_power)],
+    [t("Today's profit"), signedMoney(broker.today_pnl), tone(broker.today_pnl)],
+    [t('Total profit'), signedMoney(broker.total_pnl), tone(broker.total_pnl)],
   ];
 
   return (
@@ -99,7 +100,7 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
             onClick={() => setShowModal(true)}
             disabled={disconnecting}
           >
-            Disconnect
+            {t('Disconnect')}
           </button>
         }
       >
@@ -107,10 +108,10 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
           {!active
             ? `Alpaca: ${label(broker.account_status)}`
             : broker.paper
-              ? 'Paper account, virtual money'
-              : 'Live account, real money'}
+              ? t('Paper account, virtual money')
+              : t('Live account, real money')}
         </StatusDot>
-        <p className="broker__label">Portfolio value</p>
+        <p className="broker__label">{t('Portfolio value')}</p>
         <p className="broker__value num">{money(broker.portfolio_value)}</p>
         <dl className="broker__rows">
           {rows.map(([name, value, valueTone]) => (
@@ -124,10 +125,12 @@ const BrokerStatus = ({ broker, loading, setBrokerInfo }) => {
 
       <ConfirmModal
         isOpen={showModal}
-        title="Disconnect Alpaca?"
-        message="Strategies stop placing orders until you connect the account again. Your positions at Alpaca stay as they are."
-        confirmText="Disconnect"
-        busyText="Disconnecting…"
+        title={t('Disconnect Alpaca?')}
+        message={t(
+          'Strategies stop placing orders until you connect the account again. Your positions at Alpaca stay as they are.'
+        )}
+        confirmText={t('Disconnect')}
+        busyText={t('Disconnecting…')}
         onConfirm={handleDisconnect}
         onCancel={() => setShowModal(false)}
         loading={disconnecting}

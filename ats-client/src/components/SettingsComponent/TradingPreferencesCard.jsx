@@ -6,6 +6,7 @@ import Field from '@/components/ui/Field';
 import Segmented from '@/components/ui/Segmented';
 import OrderSize from '@/components/StrategyComponent/OrderSize';
 import { TIMEFRAMES } from '@/components/StrategyComponent/strategyText';
+import { t } from '@/i18n';
 
 const TradingPreferencesCard = () => {
   const {
@@ -49,9 +50,9 @@ const TradingPreferencesCard = () => {
         default_stop_loss: stopLoss ? parseFloat(stopLoss) : null,
         default_take_profit: takeProfit ? parseFloat(takeProfit) : null,
       });
-      toast.success('Defaults saved');
+      toast.success(t('Defaults saved'));
     } catch {
-      toast.error('Defaults were not saved, try again');
+      toast.error(t('Defaults were not saved, try again'));
     }
   };
 
@@ -59,9 +60,9 @@ const TradingPreferencesCard = () => {
     <Card as="form" onSubmit={handleSave}>
       <div className="form-grid form-grid--3">
         <Field
-          label="Bar size"
+          label={t('Bar size')}
           htmlFor="pref-timeframe"
-          hint="The length of one price bar the indicators are computed from."
+          hint={t('The length of one price bar the indicators are computed from.')}
         >
           <select
             id="pref-timeframe"
@@ -84,9 +85,11 @@ const TradingPreferencesCard = () => {
           units={['dollars', 'percent']}
         />
         <Field
-          label="Stop loss"
+          label={t('Stop loss')}
           htmlFor="pref-sl"
-          hint="Sells if the price falls this far below the entry. Works for strategies with a size in shares."
+          hint={t(
+            'Sells if the price falls this far below the entry. Works for strategies with a size in shares.'
+          )}
         >
           <div className="input-unit">
             <input
@@ -94,7 +97,7 @@ const TradingPreferencesCard = () => {
               type="number"
               min="0"
               step="any"
-              placeholder="Off"
+              placeholder={t('Off')}
               value={stopLoss}
               onChange={(e) => setStopLoss(e.target.value)}
             />
@@ -102,9 +105,11 @@ const TradingPreferencesCard = () => {
           </div>
         </Field>
         <Field
-          label="Take profit"
+          label={t('Take profit')}
           htmlFor="pref-tp"
-          hint="Sells once the price rises this far above the entry. Works for strategies with a size in shares."
+          hint={t(
+            'Sells once the price rises this far above the entry. Works for strategies with a size in shares.'
+          )}
         >
           <div className="input-unit">
             <input
@@ -112,22 +117,22 @@ const TradingPreferencesCard = () => {
               type="number"
               min="0"
               step="any"
-              placeholder="Off"
+              placeholder={t('Off')}
               value={takeProfit}
               onChange={(e) => setTakeProfit(e.target.value)}
             />
             <span className="input-unit__text">%</span>
           </div>
         </Field>
-        <Field label="Place orders automatically">
+        <Field label={t('Place orders automatically')}>
           <Segmented
             block
-            label="Place orders automatically"
+            label={t('Place orders automatically')}
             value={autoTrading ? 'on' : 'off'}
             onChange={(v) => setAutoTrading(v === 'on')}
             options={[
-              { value: 'off', label: 'No' },
-              { value: 'on', label: 'Yes' },
+              { value: 'off', label: t('No') },
+              { value: 'on', label: t('Yes') },
             ]}
           />
         </Field>
@@ -135,11 +140,11 @@ const TradingPreferencesCard = () => {
       <div className="settings-actions">
         <p className="settings-actions__note">
           {autoTrading
-            ? 'New strategies place orders on their own.'
-            : 'New strategies only record and email signals, you place the orders.'}
+            ? t('New strategies place orders on their own.')
+            : t('New strategies only record and email signals, you place the orders.')}
         </p>
         <button type="submit" className="btn btn--primary" disabled={updatingTradingPrefs}>
-          {updatingTradingPrefs ? 'Saving…' : 'Save defaults'}
+          {updatingTradingPrefs ? t('Saving…') : t('Save defaults')}
         </button>
       </div>
     </Card>

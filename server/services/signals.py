@@ -57,7 +57,7 @@ def load_bars(
     request = BarRequest(ticker, now - history(timeframe), now, name, adjustment, feed)
     bars = AlpacaBarSource().get_bars(request).rename(columns=str.capitalize)
     if bars.empty:
-        raise NoSignals("there are no prices of it right now")
+        raise NoSignals("there are no prices of it right now.")
     return finished(bars, timeframe, now), float(bars["Close"].iloc[-1])
 
 
@@ -87,7 +87,7 @@ def rule_signal(strategy: Any, ticker: str, now: pd.Timestamp) -> tuple[Signal |
     result = apply_strategy(bars, strategy)
     rules = [*(strategy.buy_signals or []), *(strategy.sell_signals or [])]
     if not ready(result, rules):
-        raise NoSignals("it has too short a price history for the indicators")
+        raise NoSignals("it has too short a price history for the indicators.")
     used = [name for name in INDICATORS if name in result.columns]
     buy, sell = (
         confirmed(result[side], strategy.confirmation_candles)
@@ -99,14 +99,14 @@ def rule_signal(strategy: Any, ticker: str, now: pd.Timestamp) -> tuple[Signal |
 def network_signal(strategy: Any, ticker: str, now: pd.Timestamp) -> tuple[Signal | None, float]:
     """The signal of a strategy with a neural network, and the latest price."""
     if ticker != strategy.training_ticker:
-        raise NoSignals(f"the network knows only {strategy.training_ticker}")
+        raise NoSignals(f"the network knows only {strategy.training_ticker}.")
     bars, price = load_bars(ticker, "1H", "split", now)
     try:
         predictions = network.predict(strategy.id, bars)
     except network.NetworkError as error:
         raise NoSignals(str(error)) from error
     if predictions.empty:
-        raise NoSignals("it has too short a price history for the network")
+        raise NoSignals("it has too short a price history for the network.")
     sure = predictions["confidence"] >= ML_MIN_CONFIDENCE
     buy, sell = (sure & predictions["signal"].eq(side) for side in ("buy", "sell"))
     values = pd.DataFrame(

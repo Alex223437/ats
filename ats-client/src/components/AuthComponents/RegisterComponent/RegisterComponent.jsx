@@ -7,6 +7,8 @@ import { reasonOf } from '@/utils/errors';
 import StarIcon from '@/assets/svg/star2.svg?react';
 import AuthLayout from '../AuthLayout';
 import PasswordInput from '../PasswordInput';
+import { t } from '@/i18n';
+import T from '@/i18n/T';
 
 const Register = () => {
   const [formData, setFormData] = useState({ username: '', email: '', password: '' });
@@ -21,18 +23,18 @@ const Register = () => {
     setError('');
     try {
       await registerUser(formData);
-      toast.success('Account created, log in to continue');
+      toast.success(t('Account created, log in to continue'));
       navigate('/login');
     } catch (err) {
-      setError(reasonOf(err, 'The account was not created, try again'));
+      setError(reasonOf(err, t('The account was not created, try again')));
     }
   };
 
   return (
     <AuthLayout doodle={StarIcon}>
-      <h1 className="auth__title">Create account</h1>
+      <h1 className="auth__title">{t('Create account')}</h1>
       <form className="auth__fields" onSubmit={handleSubmit}>
-        <Field label="Username" htmlFor="reg-username">
+        <Field label={t('Username')} htmlFor="reg-username">
           <input
             id="reg-username"
             name="username"
@@ -43,7 +45,7 @@ const Register = () => {
             required
           />
         </Field>
-        <Field label="Email" htmlFor="reg-email">
+        <Field label={t('Email')} htmlFor="reg-email">
           <input
             id="reg-email"
             name="email"
@@ -55,9 +57,9 @@ const Register = () => {
           />
         </Field>
         <Field
-          label="Password"
+          label={t('Password')}
           htmlFor="reg-password"
-          help="At least 8 characters, with a letter and a digit."
+          help={t('At least 8 characters, with a letter and a digit.')}
         >
           <PasswordInput
             id="reg-password"
@@ -69,14 +71,18 @@ const Register = () => {
         </Field>
         {error && <p className="auth__error">{error}</p>}
         <button type="submit" className="btn btn--primary btn--block" disabled={loading}>
-          {loading ? 'Creating…' : 'Create account'}
+          {loading ? t('Creating…') : t('Create account')}
         </button>
       </form>
       <p className="auth__switch">
-        Have an account?{' '}
-        <Link to="/login" className="link">
-          Log in
-        </Link>
+        <T
+          text="Have an account? {link}"
+          link={
+            <Link to="/login" className="link">
+              {t('Log in')}
+            </Link>
+          }
+        />
       </p>
     </AuthLayout>
   );

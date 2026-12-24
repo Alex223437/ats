@@ -1,6 +1,7 @@
 // Series colours and plain-language readings of a backtest.
 
 import { verdictOf } from '@/components/ui/verdictText';
+import { listOf, t } from '@/i18n';
 
 export const BENCHMARK = 'buy_and_hold';
 export const MAX_STRATEGIES = 4;
@@ -16,7 +17,7 @@ export const seriesOf = (result) => [
     .filter((s) => s.strategy.metrics),
   {
     key: BENCHMARK,
-    title: 'Buy and hold',
+    title: t('Buy and hold'),
     color: BENCHMARK_COLOR,
     quiet: true,
     metrics: result.benchmark.metrics,
@@ -26,24 +27,36 @@ export const seriesOf = (result) => [
 /** One sentence that answers "should I have used this instead of just holding?" */
 export const summarize = (result) => {
   const tested = result.strategies.filter((s) => s.metrics);
-  if (!tested.length) return 'None of the strategies could be tested in this period.';
+  if (!tested.length) return t('None of the strategies could be tested in this period.');
   if (!result.test) {
-    return 'The period is too short to tell skill from luck. Test at least 60 trading days.';
+    return t('The period is too short to tell skill from luck. Test at least 60 trading days.');
   }
   const names = (kind) => tested.filter((s) => verdictOf(s) === kind).map((s) => s.title);
   const better = names('better');
   const worse = names('worse');
   const one = tested.length === 1;
   if (better.length) {
-    return `${better.join(', ')} earned more for the risk taken than buy and hold, by more than chance would explain.`;
+    return t(
+      '{names} earned more for the risk taken than buy and hold, by more than chance would explain.',
+      { names: listOf(better) }
+    );
   }
   if (one && worse.length) {
-    return `For the risk taken it did clearly worse than simply holding ${result.ticker}.`;
+    return t('For the risk taken it did clearly worse than simply holding {ticker}.', {
+      ticker: result.ticker,
+    });
   }
   if (one && !tested[0].comparison)
-    return 'The strategy never traded in this period, so there is nothing to compare.';
+    return t('The strategy never traded in this period, so there is nothing to compare.');
   if (one)
-    return `For the risk taken it is not reliably different from simply holding ${result.ticker}: luck can explain the gap.`;
-  const rest = worse.length ? ` ${worse.join(', ')} did clearly worse.` : '';
-  return `None of them reliably beats simply holding ${result.ticker}: luck can explain the gap.${rest}`;
+    return t(
+      'For the risk taken it is not reliably different from simply holding {ticker}: luck can explain the gap.',
+      { ticker: result.ticker }
+    );
+  const none = t('None of them reliably beats simply holding {ticker}: luck can explain the gap.', {
+    ticker: result.ticker,
+  });
+  return worse.length
+    ? `${none} ${t('{names} did clearly worse.', { names: listOf(worse) })}`
+    : none;
 };

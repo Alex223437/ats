@@ -9,11 +9,8 @@ import {
   YAxis,
 } from 'recharts';
 import { chartGrid, dateAxis, percentAxis, valueAxis } from './chart';
-import { date, ratioPercent } from '@/utils/format';
+import { date, monthYear, ratioPercent } from '@/utils/format';
 import './ui.scss';
-
-const monthYear = (value) =>
-  new Date(value).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
 
 /** The short line in a series' colour, next to its name. */
 export const SeriesKey = ({ color }) => (

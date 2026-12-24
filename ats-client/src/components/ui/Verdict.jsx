@@ -1,5 +1,6 @@
 import { number } from '@/utils/format';
 import { VERDICTS, verdictOf } from './verdictText';
+import { t } from '@/i18n';
 import './ui.scss';
 
 const signed = (value) => (value > 0 ? `+${number(value)}` : number(value));
@@ -13,7 +14,7 @@ const Verdict = ({ strategy }) => {
     <span className="verdict">
       <span className={VERDICTS[kind].tone}>{VERDICTS[kind].label}</span>
       <span className="muted tnum">
-        {signed(low)} to {signed(high)}
+        {t('{low} to {high}', { low: signed(low), high: signed(high) })}
       </span>
     </span>
   );

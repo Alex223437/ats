@@ -5,6 +5,7 @@ import { Toaster } from 'react-hot-toast';
 import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import ErrorBoundary from '@/components/ui/ErrorBoundary';
 import HeaderComponent from './components/HeaderComponent/HeaderComponent';
+import { t } from '@/i18n';
 import './App.scss';
 
 // Lazy pages
@@ -55,11 +56,12 @@ const App = () => {
   if (loading) {
     return (
       <div className="app-loading">
-        <LoaderSpinner size={24} label="Connecting to the server" showLabel />
+        <LoaderSpinner size={24} label={t('Connecting to the server')} showLabel />
         {longLoad && (
           <p className="app-loading__note">
-            The server is slow to answer. If the page has not loaded in a minute, contact the
-            developer.
+            {t(
+              'The server is slow to answer. If the page has not loaded in a minute, contact the developer.'
+            )}
           </p>
         )}
       </div>
@@ -69,12 +71,12 @@ const App = () => {
   if (status === 'unreachable') {
     return (
       <div className="app-loading">
-        <p>The server does not answer.</p>
+        <p>{t('The server does not answer.')}</p>
         <p className="app-loading__note">
-          ATS tries again every ten seconds and opens as soon as the server is back.
+          {t('ATS tries again every ten seconds and opens as soon as the server is back.')}
         </p>
         <button type="button" className="btn btn--secondary" onClick={loadUser}>
-          Try now
+          {t('Try now')}
         </button>
       </div>
     );

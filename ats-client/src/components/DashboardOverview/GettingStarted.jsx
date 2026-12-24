@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { BACKTEST_DONE_KEY } from '@/utils/onboarding';
+import { t } from '@/i18n';
 
 const HIDDEN_KEY = 'ats.gettingStarted.hidden';
 
@@ -37,27 +38,31 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
   const steps = [
     {
       done: brokerConnected,
-      title: 'Connect your Alpaca paper account',
-      text: 'ATS trades through Alpaca. A paper account uses virtual money, nothing real is at risk.',
-      action: { to: '/settings', label: 'Open settings' },
+      title: t('Connect your Alpaca paper account'),
+      text: t(
+        'ATS trades through Alpaca. A paper account uses virtual money, nothing real is at risk.'
+      ),
+      action: { to: '/settings', label: t('Open settings') },
     },
     {
       done: hasTickers,
-      title: 'Add tickers to your watchlist',
-      text: 'The chart, your strategies and the backtests work with these tickers.',
-      action: { focus: 'watchlist-add', label: 'Add a ticker' },
+      title: t('Add tickers to your watchlist'),
+      text: t('The chart, your strategies and the backtests work with these tickers.'),
+      action: { focus: 'watchlist-add', label: t('Add a ticker') },
     },
     {
       done: backtested,
-      title: 'Create a strategy and test it',
-      text: 'A backtest shows how it would have traded in the past, next to simply holding the stock.',
-      action: { to: '/strategy', label: 'Create a strategy' },
+      title: t('Create a strategy and test it'),
+      text: t(
+        'A backtest shows how it would have traded in the past, next to simply holding the stock.'
+      ),
+      action: { to: '/strategy', label: t('Create a strategy') },
     },
     {
       done: hasRunningStrategy,
-      title: 'Start the strategy',
-      text: 'It checks your tickers on a schedule and tells you when its rules are met.',
-      action: { to: '/strategy', label: 'Go to strategies' },
+      title: t('Start the strategy'),
+      text: t('It checks your tickers on a schedule and tells you when its rules are met.'),
+      action: { to: '/strategy', label: t('Go to strategies') },
     },
   ];
 
@@ -78,15 +83,15 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
       <div className="card__header">
         <div>
           <h2 id="getting-started-title" className="card__title">
-            Getting started
+            {t('Getting started')}
           </h2>
           <p className="card__subtitle">
-            {doneCount} of {steps.length} done
+            {t('{done} of {all} done', { done: doneCount, all: steps.length })}
           </p>
         </div>
         <div className="card__actions">
           <button type="button" className="btn btn--ghost btn--sm" onClick={hide}>
-            Hide
+            {t('Hide')}
           </button>
         </div>
       </div>
@@ -99,7 +104,7 @@ const GettingStarted = ({ ready, brokerConnected, hasTickers, hasRunningStrategy
             <div className="getting-started__body">
               <p className="getting-started__title">
                 {step.title}
-                {step.done && <span className="visually-hidden"> (done)</span>}
+                {step.done && <span className="visually-hidden"> {t('(done)')}</span>}
               </p>
               {!step.done && (
                 <>

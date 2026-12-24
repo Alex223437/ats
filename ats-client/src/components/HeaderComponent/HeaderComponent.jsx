@@ -14,17 +14,21 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import logoMark from '../../assets/logo/logo-mark.png';
+import { language, LANGUAGES, setLanguage, t } from '@/i18n';
 import './HeaderComponent.scss';
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/trades', label: 'Trading', icon: ArrowLeftRight },
-  { to: '/strategy', label: 'Strategies', icon: Workflow },
-  { to: '/analytics', label: 'Analytics', icon: ChartLine },
-  { to: '/backtest', label: 'Backtest', icon: FlaskConical },
-  { to: '/advisor', label: 'Advisor', icon: Compass },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/', label: t('Dashboard'), icon: LayoutDashboard, end: true },
+  { to: '/trades', label: t('Trading'), icon: ArrowLeftRight },
+  { to: '/strategy', label: t('Strategies'), icon: Workflow },
+  { to: '/analytics', label: t('Analytics'), icon: ChartLine },
+  { to: '/backtest', label: t('Backtest'), icon: FlaskConical },
+  { to: '/advisor', label: t('Advisor'), icon: Compass },
+  { to: '/settings', label: t('Settings'), icon: Settings },
 ];
+
+/** Before signing in there are no settings, so the other language is offered here. */
+const other = LANGUAGES.find(({ value }) => value !== language);
 
 /** Logo, pages and account; on narrow screens the pages and the account are in a menu. */
 const HeaderComponent = ({ user, onLogout }) => {
@@ -50,23 +54,23 @@ const HeaderComponent = ({ user, onLogout }) => {
     setOpen(false);
     try {
       await onLogout();
-      toast.success('Logged out');
+      toast.success(t('Logged out'));
     } catch {
-      toast.error('Could not log out, try again');
+      toast.error(t('Could not log out, try again'));
     }
   };
 
   return (
     <header className="topbar" ref={ref}>
       <div className="topbar__inner">
-        <Link to="/" className="topbar__brand" aria-label="ATS, automated trading system">
+        <Link to="/" className="topbar__brand" aria-label={t('ATS, automated trading system')}>
           <img src={logoMark} alt="" width="31" height="28" />
         </Link>
 
         {user ? (
           <>
             <div id="main-menu" className={`topbar__menu${open ? ' is-open' : ''}`}>
-              <nav className="topbar__nav" aria-label="Main">
+              <nav className="topbar__nav" aria-label={t('Main')}>
                 {NAV.map(({ to, label, icon: Icon, end }) => (
                   <NavLink
                     key={to}
@@ -86,14 +90,14 @@ const HeaderComponent = ({ user, onLogout }) => {
                 </span>
                 <button type="button" className="btn btn--ghost btn--sm" onClick={handleLogout}>
                   <LogOut aria-hidden="true" />
-                  Log out
+                  {t('Log out')}
                 </button>
               </div>
             </div>
             <button
               type="button"
               className="icon-btn topbar__toggle"
-              aria-label={open ? 'Close the menu' : 'Open the menu'}
+              aria-label={open ? t('Close the menu') : t('Open the menu')}
               aria-expanded={open}
               aria-controls="main-menu"
               onClick={() => setOpen((v) => !v)}
@@ -103,11 +107,19 @@ const HeaderComponent = ({ user, onLogout }) => {
           </>
         ) : (
           <div className="topbar__guest">
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              lang={other.value}
+              onClick={() => setLanguage(other.value)}
+            >
+              {other.label}
+            </button>
             <NavLink to="/login" className="btn btn--ghost btn--sm">
-              Log in
+              {t('Log in')}
             </NavLink>
             <NavLink to="/register" className="btn btn--secondary btn--sm">
-              Create account
+              {t('Create account')}
             </NavLink>
           </div>
         )}

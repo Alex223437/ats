@@ -23,20 +23,27 @@ import {
   rankedOf,
   yearsAhead,
 } from './evidenceText';
+import { t } from '@/i18n';
+import T from '@/i18n/T';
 import './EvidencePage.scss';
 
 const HEADERS = [
-  ['Return', 'Profit or loss over the whole period, with trading costs and profits reinvested.'],
-  ['Per year', 'The same growth as a steady yearly rate.'],
   [
-    'Deepest fall',
-    'The worst drop from a previous high: the loss you would have had to sit through.',
+    t('Return'),
+    t('Profit or loss over the whole period, with trading costs and profits reinvested.'),
   ],
-  ['Sharpe', 'Return per unit of risk. The fairest single number to compare strategies by.'],
-  ['Years ahead', 'In how many years it earned more than buy and hold.'],
+  [t('Per year'), t('The same growth as a steady yearly rate.')],
   [
-    'Against holding',
-    'The gap in the Sharpe ratio to buy and hold, and the range it would fall in for 95% of resampled histories. When the range includes zero, luck can explain the gap.',
+    t('Deepest fall'),
+    t('The worst drop from a previous high: the loss you would have had to sit through.'),
+  ],
+  ['Sharpe', t('Return per unit of risk. The fairest single number to compare strategies by.')],
+  [t('Years ahead'), t('In how many years it earned more than buy and hold.')],
+  [
+    t('Against holding'),
+    t(
+      'The gap in the Sharpe ratio to buy and hold, and the range it would fall in for 95% of resampled histories. When the range includes zero, luck can explain the gap.'
+    ),
   ],
 ];
 
@@ -51,13 +58,15 @@ const Name = ({ name }) => (
 const Results = ({ evidence }) => {
   const { benchmark, evaluation } = evidence;
   return (
-    <Card title={`${date(evaluation.first)} to ${date(evaluation.last)}`}>
+    <Card
+      title={t('{first} to {last}', { first: date(evaluation.first), last: date(evaluation.last) })}
+    >
       <p className="lead">{answer(evidence)}</p>
       <div className="table-scroll">
         <table className="table table--wide">
           <thead>
             <tr>
-              <th>Strategy</th>
+              <th>{t('Strategy')}</th>
               {HEADERS.map(([title, hint]) => (
                 <th className="num" key={title}>
                   <ColumnTitle hint={hint}>{title}</ColumnTitle>
@@ -83,7 +92,10 @@ const Results = ({ evidence }) => {
                   <td className="num">
                     {holding
                       ? '—'
-                      : `${yearsAhead(item, benchmark)} of ${Object.keys(item.per_year).length}`}
+                      : t('{years} of {all}', {
+                          years: yearsAhead(item, benchmark),
+                          all: Object.keys(item.per_year).length,
+                        })}
                   </td>
                   <td className="num">
                     <Verdict strategy={item} />
@@ -95,9 +107,13 @@ const Results = ({ evidence }) => {
         </table>
       </div>
       <p className="note">
-        The same money in each of {evidence.universe.length} instruments, orders filled at the next
-        open with {percent(evidence.slippage_bps / 100)} slippage, on prices adjusted for splits and
-        dividends. Past results do not promise future ones; this is not investment advice.
+        {t(
+          'The same money in each of {count} instruments, orders filled at the next open with {slippage} slippage, on prices adjusted for splits and dividends. Past results do not promise future ones; this is not investment advice.',
+          {
+            count: evidence.universe.length,
+            slippage: percent(evidence.slippage_bps / 100),
+          }
+        )}
       </p>
     </Card>
   );
@@ -107,11 +123,13 @@ const Growth = ({ evidence }) => {
   const [kind, setKind] = useState('model');
   return (
     <Card
-      title="Growth"
-      hint="How the capital would have grown or shrunk since the first day, in percent. All lines start from the same money on the same day."
+      title={t('Growth')}
+      hint={t(
+        'How the capital would have grown or shrunk since the first day, in percent. All lines start from the same money on the same day.'
+      )}
       actions={
         <Segmented
-          label="Strategies in the chart"
+          label={t('Strategies in the chart')}
           options={GROUPS}
           value={kind}
           onChange={setKind}
@@ -132,7 +150,7 @@ const Ahead = () => (
     width="8"
     height="8"
     role="img"
-    aria-label="ahead of buy and hold"
+    aria-label={t('ahead of buy and hold')}
   >
     <path d="M4 1 7.5 7h-7z" fill="currentColor" />
   </svg>
@@ -145,14 +163,17 @@ const Years = ({ evidence }) => {
   const rows = [benchmark, ...rankedOf(evidence).filter((s) => s.name !== benchmark.name)];
   return (
     <Card
-      title="Year by year"
-      subtitle={`A shaded year with a triangle earned more than buy and hold. ${years.at(-1)} runs to ${date(evaluation.last)}.`}
+      title={t('Year by year')}
+      subtitle={t(
+        'A shaded year with a triangle earned more than buy and hold. {year} runs to {date}.',
+        { year: years.at(-1), date: date(evaluation.last) }
+      )}
     >
       <div className="table-scroll">
         <table className="table evidence-years">
           <thead>
             <tr>
-              <th>Strategy</th>
+              <th>{t('Strategy')}</th>
               {years.map((year) => (
                 <th className="num" key={year}>
                   {year}
@@ -190,29 +211,37 @@ const Method = ({ evidence }) => {
   const first = new Date(evaluation.first).getFullYear();
   return (
     <div className="evidence__pair">
-      <Card title="How it was tested">
+      <Card title={t('How it was tested')}>
         <ol className="evidence__steps">
           <li>
-            Every January the models were trained again, only on the years before. The first test
-            year was {firstYear}.
+            {t(
+              'Every January the models were trained again, only on the years before. The first test year was {year}.',
+              { year: firstYear }
+            )}
           </li>
           <li>
-            From {first} on, the settings for a year were the ones with the best results in the
-            earlier test years. Nobody could pick them with hindsight.
+            {t(
+              'From {year} on, the settings for a year were the ones with the best results in the earlier test years. Nobody could pick them with hindsight.',
+              { year: first }
+            )}
           </li>
-          <li>The signals of all years were then traded in one run, with costs.</li>
+          <li>{t('The signals of all years were then traded in one run, with costs.')}</li>
         </ol>
       </Card>
       {search && (
         <Card
-          title="Could the best one be luck?"
-          hint={`White's Reality Check over all variants. Hansen's SPA test, which is less sensitive to poor variants, says ${chance(search.spa)}.`}
+          title={t('Could the best one be luck?')}
+          hint={t(
+            "White's Reality Check over all variants. Hansen's SPA test, which is less sensitive to poor variants, says {chance}.",
+            { chance: chance(search.spa) }
+          )}
         >
           <p className="evidence__luck">
-            {search.variants} variants of the models were tried, and among so many some look good by
-            chance. Even if none of them had any skill, the best would look at least this good in{' '}
-            <strong>{chance(search.reality_check)}</strong> of histories. Skill would need less than
-            5%.
+            <T
+              text="{variants} variants of the models were tried, and among so many some look good by chance. Even if none of them had any skill, the best would look at least this good in {chance} of histories. Skill would need less than 5%."
+              variants={search.variants}
+              chance={<strong>{chance(search.reality_check)}</strong>}
+            />
           </p>
         </Card>
       )}
@@ -223,23 +252,23 @@ const Method = ({ evidence }) => {
 /** What each model was allowed to use, year after year. */
 const Settings = ({ evidence }) => (
   <Card
-    title="Settings picked for each year"
-    subtitle="A model that keeps changing its settings has not found anything stable"
+    title={t('Settings picked for each year')}
+    subtitle={t('A model that keeps changing its settings has not found anything stable')}
   >
     <div className="table-scroll">
       <table className="table">
         <thead>
           <tr>
-            <th>Model</th>
-            <th>Years</th>
-            <th>Settings</th>
-            <th className="num">Looks ahead</th>
+            <th>{t('Model')}</th>
+            <th>{t('Years')}</th>
+            <th>{t('Settings')}</th>
+            <th className="num">{t('Looks ahead')}</th>
             <th className="num">
-              <ColumnTitle hint="The predicted chance of a rise a position needs.">
-                Buys above
+              <ColumnTitle hint={t('The predicted chance of a rise a position needs.')}>
+                {t('Buys above')}
               </ColumnTitle>
             </th>
-            <th className="num">Shorts</th>
+            <th className="num">{t('Shorts')}</th>
           </tr>
         </thead>
         <tbody>
@@ -276,18 +305,20 @@ const EvidencePage = () => {
   return (
     <div className="page">
       <PageHeader
-        title="Evidence"
-        description="How the strategies did in years they had never seen, against simply holding the market. The advisor works from these results."
+        title={t('Evidence')}
+        description={t(
+          'How the strategies did in years they had never seen, against simply holding the market. The advisor works from these results.'
+        )}
       >
         <Link to="/advisor" className="btn btn--secondary">
           <ArrowLeft aria-hidden="true" />
-          Advisor
+          {t('Advisor')}
         </Link>
       </PageHeader>
       {failed && (
         <Card>
-          <EmptyState doodle={CrossIcon} title="No walk-forward results yet">
-            The evaluation of the strategies on unseen years is not on this server yet.
+          <EmptyState doodle={CrossIcon} title={t('No walk-forward results yet')}>
+            {t('The evaluation of the strategies on unseen years is not on this server yet.')}
           </EmptyState>
         </Card>
       )}

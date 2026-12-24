@@ -8,6 +8,7 @@ on:
       - "server/pyproject.toml"
       - "server/requirements*.txt"
       - "server/requirements*.lock"
+      - "ats-client/src/i18n/cs.server.json"
       - ".github/workflows/lab.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "server/pyproject.toml"
       - "server/requirements*.txt"
       - "server/requirements*.lock"
+      - "ats-client/src/i18n/cs.server.json"
       - ".github/workflows/lab.yml"
 
 jobs:

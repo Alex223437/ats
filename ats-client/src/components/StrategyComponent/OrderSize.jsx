@@ -1,6 +1,7 @@
 import Field from '@/components/ui/Field';
+import { t } from '@/i18n';
 
-const UNITS = { shares: 'Shares', dollars: 'Dollars', percent: '% of balance' };
+const UNITS = { shares: t('Shares'), dollars: t('Dollars'), percent: t('% of balance') };
 
 /** Whole shares are the only size with a stop loss, a take profit and short selling. */
 export const isWholeShares = (sizeBy, amount) =>
@@ -16,7 +17,7 @@ const OrderSize = ({
   units = ['shares', 'dollars', 'percent'],
   disabled,
 }) => (
-  <Field label="Size of each purchase" htmlFor={id} className="form-grid__wide">
+  <Field label={t('Size of each purchase')} htmlFor={id} className="form-grid__wide">
     <div className="amount">
       <input
         id={id}
@@ -28,7 +29,7 @@ const OrderSize = ({
         onChange={(e) => onAmount(e.target.value === '' ? '' : Number(e.target.value))}
       />
       <select
-        aria-label="Size in"
+        aria-label={t('Size in')}
         disabled={disabled}
         value={sizeBy}
         onChange={(e) => onSizeBy(e.target.value)}
@@ -52,7 +53,7 @@ export const ShortSelling = ({ checked, onChange, disabled }) => (
       onChange={(e) => onChange(e.target.checked)}
       disabled={disabled}
     />
-    Bet on falls too (short selling)
+    {t('Bet on falls too (short selling)')}
   </label>
 );
 

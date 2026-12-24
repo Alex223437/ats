@@ -2,6 +2,8 @@
 
 import { verdictOf } from '@/components/ui/verdictText';
 import { strategyName } from '../Advisor/advisorText';
+import { listOf, plural, t } from '@/i18n';
+import { plainNumber, ratioPercent } from '@/utils/format';
 
 /** A colour belongs to a strategy; the two groups are checked for colour-blind separation. */
 const COLORS = {
@@ -17,8 +19,8 @@ const BENCHMARK_COLOR = '#a1a1a6';
 export const colorOf = (name) => COLORS[name] || BENCHMARK_COLOR;
 
 export const GROUPS = [
-  { value: 'model', label: 'Learned models' },
-  { value: 'rule', label: 'Indicator rules' },
+  { value: 'model', label: t('Learned models') },
+  { value: 'rule', label: t('Indicator rules') },
 ];
 
 /** The lines of the growth chart: one group of strategies and buy and hold. */
@@ -43,44 +45,51 @@ export const yearsAhead = (strategy, benchmark) =>
   Object.entries(strategy.per_year).filter(([year, value]) => value > benchmark.per_year[year])
     .length;
 
-const list = (names) =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-
 /** One answer to "does any of this beat simply holding the market?" */
 export const answer = (evidence) => {
   const names = (kind) =>
     evidence.strategies.filter((s) => verdictOf(s) === kind).map((s) => strategyName(s.name));
   if (evidence.strategies.every((s) => !s.comparison)) {
-    return 'The statistical tests of these results are not ready yet.';
+    return t('The statistical tests of these results are not ready yet.');
   }
   const better = names('better');
   const worse = names('worse');
   if (better.length) {
-    return `${list(better)} earned more for the risk taken than simply holding the market, by more than chance would explain.`;
+    return t(
+      '{names} earned more for the risk taken than simply holding the market, by more than chance would explain.',
+      { names: listOf(better) }
+    );
   }
-  const rest = worse.length ? ` ${list(worse)} did clearly worse.` : '';
-  return `None of the ${evidence.strategies.length} strategies reliably beats simply holding the market: luck can explain the gaps.${rest}`;
+  const none = t(
+    'None of the {count} strategies reliably beats simply holding the market: luck can explain the gaps.',
+    { count: evidence.strategies.length }
+  );
+  return worse.length
+    ? `${none} ${t('{names} did clearly worse.', { names: listOf(worse) })}`
+    : none;
 };
 
 /** A probability in percent; the ends are never rounded to certainty. */
 export const chance = (p) => {
-  if (p > 0.99) return 'more than 99%';
-  if (p < 0.01) return 'less than 1%';
-  return `${Math.round(p * 100)}%`;
+  if (p > 0.99) return t('more than 99%');
+  if (p < 0.01) return t('less than 1%');
+  return ratioPercent(p, { digits: 0 });
 };
 
 const PARAMETERS = {
-  C: (v) => `regularisation C ${v}`,
-  learning_rate: (v) => `learning rate ${v}`,
-  max_depth: (v) => `depth ${v}`,
-  max_iter: (v) => `${v} trees`,
-  units: (v) => `${v} units`,
-  window: (v) => `${v}-day window`,
+  C: (value) => t('regularisation C {value}', { value }),
+  learning_rate: (value) => t('learning rate {value}', { value }),
+  max_depth: (value) => t('depth {value}', { value }),
+  max_iter: (value) => t('{value} trees', { value }),
+  units: (value) => t('{value} units', { value }),
+  window: (value) => t('{value}-day window', { value }),
 };
 
 const settings = (choice) => {
   const text = Object.entries(choice.params)
-    .map(([name, value]) => (PARAMETERS[name] ? PARAMETERS[name](value) : `${name} ${value}`))
+    .map(([name, value]) =>
+      PARAMETERS[name] ? PARAMETERS[name](plainNumber(value)) : `${name} ${value}`
+    )
     .join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
@@ -101,9 +110,9 @@ export const pickedSettings = (strategy) => {
   strategy.choices.forEach((choice) => {
     const row = {
       settings: settings(choice),
-      horizon: choice.horizon === 1 ? 'Next day' : `${choice.horizon} days`,
-      entry: `${Math.round(choice.entry * 100)}%`,
-      shorts: choice.allow_short ? 'Yes' : 'No',
+      horizon: choice.horizon === 1 ? t('Next day') : plural(choice.horizon, '{n} day', '{n} days'),
+      entry: ratioPercent(choice.entry, { digits: 0 }),
+      shorts: choice.allow_short ? t('Yes') : t('No'),
     };
     const key = JSON.stringify(row);
     if (!groups.has(key)) groups.set(key, { ...row, years: [] });

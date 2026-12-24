@@ -11,6 +11,7 @@ import LoaderSpinner from '@/components/LoadingComponents/LoaderSpinner';
 import useBacktestApi from '@/hooks/useBacktestApi';
 import { reasonOf } from '@/utils/errors';
 import { markBacktestDone } from '@/utils/onboarding';
+import { t } from '@/i18n';
 import './BacktestPage.scss';
 
 const BacktestPage = () => {
@@ -20,22 +21,24 @@ const BacktestPage = () => {
 
   const handleBacktestRun = async (params) => {
     if (params.start_date >= params.end_date) {
-      toast.error('The period has to start before it ends');
+      toast.error(t('The period has to start before it ends'));
       return;
     }
     try {
       await runBacktest(params);
       markBacktestDone();
     } catch (err) {
-      toast.error(reasonOf(err, 'The backtest failed, try another period'));
+      toast.error(reasonOf(err, t('The backtest failed, try another period')));
     }
   };
 
   return (
     <div className="page">
       <PageHeader
-        title="Backtest"
-        description="Replay strategies on past prices, next to simply holding the stock. Nothing is sent to the broker."
+        title={t('Backtest')}
+        description={t(
+          'Replay strategies on past prices, next to simply holding the stock. Nothing is sent to the broker.'
+        )}
       />
       <div className="split">
         <AsideBacktest onRun={handleBacktestRun} running={loading} />
@@ -43,7 +46,7 @@ const BacktestPage = () => {
           {loading ? (
             <Card>
               <div className="chart-placeholder">
-                <LoaderSpinner label="Replaying the strategies" showLabel />
+                <LoaderSpinner label={t('Replaying the strategies')} showLabel />
               </div>
             </Card>
           ) : result ? (
@@ -54,9 +57,10 @@ const BacktestPage = () => {
             </>
           ) : (
             <Card>
-              <EmptyState doodle={ArrowIcon} title="No backtest yet">
-                Pick one or more strategies, a ticker and a period, then run the backtest. You will
-                see whether they beat simply holding the stock, and every trade they made.
+              <EmptyState doodle={ArrowIcon} title={t('No backtest yet')}>
+                {t(
+                  'Pick one or more strategies, a ticker and a period, then run the backtest. You will see whether they beat simply holding the stock, and every trade they made.'
+                )}
               </EmptyState>
             </Card>
           )}

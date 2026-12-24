@@ -1,5 +1,7 @@
 // How a strategy compares with buy and hold, read from the bootstrap of the Sharpe ratio.
 
+import { t } from '@/i18n';
+
 /** 'better' | 'worse' | 'unclear' | null: the Sharpe ratio against buy and hold. */
 export const verdictOf = (strategy) => {
   const c = strategy.comparison;
@@ -11,7 +13,7 @@ export const verdictOf = (strategy) => {
 };
 
 export const VERDICTS = {
-  better: { label: 'Better', tone: 'positive' },
-  worse: { label: 'Worse', tone: 'negative' },
-  unclear: { label: 'Too close to call', tone: '' },
+  better: { label: t('Better'), tone: 'positive' },
+  worse: { label: t('Worse'), tone: 'negative' },
+  unclear: { label: t('Too close to call'), tone: '' },
 };

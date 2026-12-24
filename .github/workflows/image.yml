@@ -104,7 +104,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/ats-client:/app" -w /app \
             -e VITE_BASE_PATH="$BASE_PATH" -e VITE_API_URL="${BASE_PATH}api" node:20-alpine \
-            sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run build"
+            sh -c "npm ci --no-audit --no-fund --loglevel=error && npm run check:texts && npm run build"
           grep -q "src=\"${BASE_PATH}assets/" ats-client/dist/index.html
 
       - name: Image size

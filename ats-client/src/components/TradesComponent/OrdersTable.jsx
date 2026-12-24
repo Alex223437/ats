@@ -4,6 +4,7 @@ import SignalMark from '@/components/ui/SignalMark';
 import StatusDot from '@/components/ui/StatusDot';
 import SunIcon from '@/assets/svg/sun.svg?react';
 import { dateTime, label, money, shares } from '@/utils/format';
+import { t } from '@/i18n';
 
 // Alpaca order states that can still be canceled.
 const OPEN = new Set([
@@ -25,22 +26,22 @@ const statusTone = (status) => {
 };
 
 const OrdersTable = ({ orders, onCancel }) => (
-  <Card title="Orders" subtitle="Your latest orders at Alpaca, open ones can be canceled">
+  <Card title={t('Orders')} subtitle={t('Your latest orders at Alpaca, open ones can be canceled')}>
     {orders.length > 0 ? (
       <div className="table-scroll">
         <table className="table">
           <thead>
             <tr>
-              <th>Sent</th>
-              <th>Ticker</th>
-              <th>Side</th>
-              <th>Type</th>
-              <th className="num">Amount</th>
-              <th className="num">Filled</th>
-              <th className="num">Avg price</th>
-              <th>Status</th>
+              <th>{t('Sent|time')}</th>
+              <th>{t('Ticker')}</th>
+              <th>{t('Side')}</th>
+              <th>{t('Type')}</th>
+              <th className="num">{t('Amount')}</th>
+              <th className="num">{t('Filled')}</th>
+              <th className="num">{t('Avg price')}</th>
+              <th>{t('Status')}</th>
               <th className="actions">
-                <span className="visually-hidden">Actions</span>
+                <span className="visually-hidden">{t('Actions')}</span>
               </th>
             </tr>
           </thead>
@@ -68,7 +69,7 @@ const OrdersTable = ({ orders, onCancel }) => (
                       className="btn btn--ghost btn--sm"
                       onClick={() => onCancel(order.id)}
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                   )}
                 </td>
@@ -78,8 +79,8 @@ const OrdersTable = ({ orders, onCancel }) => (
         </table>
       </div>
     ) : (
-      <EmptyState doodle={SunIcon} title="No orders yet" compact>
-        Orders you place with the form, or that your strategies place, show up here.
+      <EmptyState doodle={SunIcon} title={t('No orders yet')} compact>
+        {t('Orders you place with the form, or that your strategies place, show up here.')}
       </EmptyState>
     )}
   </Card>

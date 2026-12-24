@@ -6,6 +6,7 @@ import Card from '@/components/ui/Card';
 import Field from '@/components/ui/Field';
 import { reasonOf } from '@/utils/errors';
 import { date } from '@/utils/format';
+import { t } from '@/i18n';
 
 const AccountInfoCard = () => {
   const { fetchUserSettings, updateUserProfile, userSettings, loadingUser, updatingUser } =
@@ -35,16 +36,16 @@ const AccountInfoCard = () => {
       setEmail(saved.email);
       setPassword('');
       setUser((user) => ({ ...user, ...saved })); // the name in the header
-      toast.success('Account saved');
+      toast.success(t('Account saved'));
     } catch (err) {
-      toast.error(reasonOf(err, 'The account was not saved, try again'));
+      toast.error(reasonOf(err, t('The account was not saved, try again')));
     }
   };
 
   return (
     <Card as="form" onSubmit={handleSave}>
       <div className="form-grid form-grid--3">
-        <Field label="Username" htmlFor="acc-username">
+        <Field label={t('Username')} htmlFor="acc-username">
           <input
             id="acc-username"
             type="text"
@@ -54,7 +55,7 @@ const AccountInfoCard = () => {
             disabled={loadingUser}
           />
         </Field>
-        <Field label="Email" htmlFor="acc-email">
+        <Field label={t('Email')} htmlFor="acc-email">
           <input
             id="acc-email"
             type="email"
@@ -65,9 +66,9 @@ const AccountInfoCard = () => {
           />
         </Field>
         <Field
-          label="New password"
+          label={t('New password')}
           htmlFor="acc-password"
-          help="Leave it empty to keep your password. A new one logs out your other devices."
+          help={t('Leave it empty to keep your password. A new one logs out your other devices.')}
         >
           <input
             id="acc-password"
@@ -81,10 +82,12 @@ const AccountInfoCard = () => {
       </div>
       <div className="settings-actions">
         {userSettings?.created_at && (
-          <p className="settings-actions__note">Member since {date(userSettings.created_at)}</p>
+          <p className="settings-actions__note">
+            {t('Member since {date}', { date: date(userSettings.created_at) })}
+          </p>
         )}
         <button type="submit" className="btn btn--primary" disabled={updatingUser || loadingUser}>
-          {updatingUser ? 'Saving…' : 'Save account'}
+          {updatingUser ? t('Saving…') : t('Save account')}
         </button>
       </div>
     </Card>

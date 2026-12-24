@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { t } from '@/i18n';
 import './ConfirmModal.scss';
 
 /** Asks once before something that cannot be undone. Escape or a click outside cancels. */
@@ -9,9 +10,9 @@ const ConfirmModal = ({
   onConfirm,
   onCancel,
   loading,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
-  busyText = 'Working…',
+  confirmText = t('Confirm'),
+  cancelText = t('Cancel'),
+  busyText = t('Working…'),
   tone = 'danger',
 }) => {
   const cancelRef = useRef(null);

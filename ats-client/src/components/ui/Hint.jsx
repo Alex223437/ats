@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CircleHelp } from 'lucide-react';
+import { t } from '@/i18n';
 import './ui.scss';
 
 const BUBBLE_WIDTH = 304;
@@ -45,7 +46,7 @@ const Hint = ({ children }) => {
         type="button"
         className="hint__button"
         aria-describedby={id}
-        aria-label="Explain"
+        aria-label={t('Explain')}
         onKeyDown={(e) => e.key === 'Escape' && hide()}
       >
         <CircleHelp aria-hidden="true" />
