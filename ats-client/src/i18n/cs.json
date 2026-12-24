@@ -181,6 +181,7 @@
   "Create a strategy and test it": "Vytvořte strategii a otestujte ji",
   "A backtest shows how it would have traded in the past, next to simply holding the stock.": "Backtest ukáže, jak by obchodovala v minulosti, ve srovnání s pouhým držením akcie.",
   "Create a strategy": "Vytvořit strategii",
+  "Test it": "Otestovat ji",
   "Start the strategy": "Spusťte strategii",
   "It checks your tickers on a schedule and tells you when its rules are met.": "Pravidelně kontroluje vaše tituly a řekne vám, kdy jsou její pravidla splněna.",
   "Getting started": "První kroky",
